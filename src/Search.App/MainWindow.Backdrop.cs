@@ -27,6 +27,9 @@ public partial class MainWindow
     sealed record BackdropFrames(BitmapSource[] Frames, TimeSpan[] Delays);
 
     AnimationClock? backdropClock;
+
+    /// <summary>A GIF plays unless Windows' animations are off (test runs can say to play them anyway).</summary>
+    static bool GifsPlay => Moves || Environment.GetEnvironmentVariable("SEARCH_TEST_PLAY_GIFS") == "1";
     string? backdropShown;
 
     void ChooseBackdrop()
@@ -93,14 +96,16 @@ public partial class MainWindow
         {
             Backdrop.Source = null;
             Backdrop.Visibility = Visibility.Collapsed;
+            Ball.OnPicture = false;
             return;
         }
         var frames = await LoadBackdrop(path);
         if (backdropShown != path) return; // changed again while it loaded
-        if (frames is null) { Backdrop.Visibility = Visibility.Collapsed; return; }
+        if (frames is null) { Backdrop.Visibility = Visibility.Collapsed; Ball.OnPicture = false; return; }
         Backdrop.Source = frames.Frames[0];
         Backdrop.Visibility = Visibility.Visible;
-        if (frames.Frames.Length > 1 && Moves)
+        Ball.OnPicture = true;
+        if (frames.Frames.Length > 1 && GifsPlay)
         {
             var anim = new ObjectAnimationUsingKeyFrames { RepeatBehavior = RepeatBehavior.Forever };
             var at = TimeSpan.Zero;
@@ -115,7 +120,7 @@ public partial class MainWindow
             Backdrop.ApplyAnimationClock(System.Windows.Controls.Image.SourceProperty, backdropClock);
             if (!Blank.IsVisible) backdropClock.Controller?.Pause();
         }
-        App.Trace($"backdrop shown: {frames.Frames.Length} frame(s), {frames.Frames[0].PixelWidth}x{frames.Frames[0].PixelHeight}{(frames.Frames.Length > 1 && !Moves ? ", held still: animations are off" : "")}");
+        App.Trace($"backdrop shown: {frames.Frames.Length} frame(s), {frames.Frames[0].PixelWidth}x{frames.Frames[0].PixelHeight}{(frames.Frames.Length > 1 && !GifsPlay ? ", held still: animations are off" : "")}");
     }
 
     void StopBackdrop()

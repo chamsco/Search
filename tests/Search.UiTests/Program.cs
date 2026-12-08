@@ -48,6 +48,8 @@ Application Launch()
     psi.Environment["SEARCH_NO_UPDATES"] = "1";
     psi.Environment["SEARCH_SNAP"] = "1";
     psi.Environment["SEARCH_TEST_TRUST_LOCALHOST"] = "1";
+    // The runner has Windows' animations off, which holds a GIF still; this lets the background step see it play.
+    psi.Environment["SEARCH_TEST_PLAY_GIFS"] = "1";
     if (showUpdate is not null) psi.Environment["SEARCH_TEST_SHOW_UPDATE"] = showUpdate;
     if (importLocal is not null) psi.Environment["SEARCH_IMPORT_LOCALAPPDATA"] = importLocal;
     if (importRoaming is not null) psi.Environment["SEARCH_IMPORT_APPDATA"] = importRoaming;
@@ -271,7 +273,7 @@ try
         var named = Await(() => Find("backdrop.gif") is not null, 4000);
         var bgSettingsShot = Shot("settings-new-tab-background");
         Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_T);
-        var bgShown = Await(() => Trace6().Contains("backdrop bgShown: 12 frame(s)"), 10000);
+        var bgShown = Await(() => Trace6().Contains("backdrop shown: 12 frame(s)"), 10000);
         Thread.Sleep(1200);
         var bg = window.FindFirstDescendant(cf => cf.ByAutomationId("NewTabBackground"));
         var visible = bg is not null && !bg.IsOffscreen;
@@ -290,7 +292,7 @@ try
         var tabShot = Shot("new-tab-background-gif");
         Step("Settings › Appearance › New tab background: a GIF chosen in the file dialog plays behind the empty tab's orb and field",
             dialogUp && chosen && named && bgShown && visible && blue > 200 && moved > 20,
-            $"dialog {dialogUp}, chosen {chosen}, named in Settings {named}, 12 frames {bgShown}, visible {visible}, picture pixels {blue}, pixels that moved {moved} · {bgSettingsShot} · {tabShot}");
+            $"dialog {dialogUp}, chosen {chosen}, named in Settings {named}, 12 frames {bgShown} ({Trace6().Split('\n').LastOrDefault(l => l.Contains("backdrop shown"))?.Trim()}), visible {visible}, picture pixels {blue}, pixels that moved {moved} · {bgSettingsShot} · {tabShot}");
 
         Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_W);
         Thread.Sleep(1200);
@@ -300,7 +302,7 @@ try
         if (nav2 is not null) { Mouse.Click(CentreOf(nav2)); Thread.Sleep(1200); }
         var remove = Find("Remove");
         if (remove is not null) Mouse.Click(CentreOf(remove));
-        var bgRemoved = Await(() => Trace6().Contains("backdrop bgRemoved"), 6000);
+        var bgRemoved = Await(() => Trace6().Contains("backdrop removed"), 6000);
         Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_T);
         Thread.Sleep(1500);
         var bgAfter = window.FindFirstDescendant(cf => cf.ByAutomationId("NewTabBackground"));

@@ -30,6 +30,14 @@ public sealed class RippleOrb : FrameworkElement
     /// <summary>Held still: animations are off. One frame is drawn and kept.</summary>
     public bool Still { get; set; }
 
+    /// <summary>Over the new tab's background picture: the ball sits on a soft disc of the page's ground so its dots read on any picture.</summary>
+    public bool OnPicture
+    {
+        get => onPicture;
+        set { if (onPicture == value) return; onPicture = value; InvalidateVisual(); }
+    }
+    bool onPicture;
+
     /// <summary>Animation speed, 1 is normal.</summary>
     public double Speed { get; set; } = 1;
 
@@ -134,6 +142,18 @@ public sealed class RippleOrb : FrameworkElement
         if (n != dotsFor) { dots = Sphere(n); dotsFor = n; }
         Paint(px, size, dpi.DpiScaleX);
         bitmap.WritePixels(new Int32Rect(0, 0, px, px), pixels, px * 4, 0);
+        if (onPicture && TryFindResource("Ground.Color") is Color ground)
+        {
+            // Solid under the ball, fading out just past its edge.
+            var disc = new RadialGradientBrush(new GradientStopCollection
+            {
+                new(Color.FromArgb(200, ground.R, ground.G, ground.B), 0),
+                new(Color.FromArgb(170, ground.R, ground.G, ground.B), 0.78),
+                new(Color.FromArgb(0, ground.R, ground.G, ground.B), 1),
+            });
+            disc.Freeze();
+            dc.DrawEllipse(disc, null, new Point(ActualWidth / 2, ActualHeight / 2), size * 0.6, size * 0.6);
+        }
         dc.DrawImage(bitmap, new Rect((ActualWidth - size) / 2, (ActualHeight - size) / 2, size, size));
     }
 
