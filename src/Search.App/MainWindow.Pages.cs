@@ -204,6 +204,8 @@ public partial class MainWindow
                     var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Where downloads go", InitialDirectory = Shared.Prefs.EffectiveDownloadFolder };
                     if (dialog.ShowDialog(this) == true) Shared.Prefs.Update(d => d.DownloadFolder = dialog.FolderName);
                     break;
+                case "settings.chooseBackground": ChooseBackdrop(); break;
+                case "settings.clearBackground": ClearBackdrop(); break;
                 case "settings.defaultBrowser": Process.Start(new ProcessStartInfo("ms-settings:defaultapps") { UseShellExecute = true }); break;
                 case "settings.openData": OpenFolder(Path.GetDirectoryName(Store.File("x"))!); break;
                 case "settings.checkUpdates": _ = CheckForUpdates(byHand: true, report: text => { updateLine = text; PostToPages(new { type = "update", text }); }); break;
@@ -279,7 +281,7 @@ public partial class MainWindow
         return new
         {
             type = "settings", engineSuggests = d.EngineSuggests, startFresh = d.StartFresh, bookmarksBar = d.BookmarksBar, httpsUpgrade = d.HttpsUpgrade,
-            engine = d.Engine.ToString(), ask = d.Ask.ToString(), askOn = d.AskOn, customEngine = d.CustomEngine, look = d.Look.ToString(), downloadFolder = Shared.Prefs.EffectiveDownloadFolder,
+            engine = d.Engine.ToString(), ask = d.Ask.ToString(), askOn = d.AskOn, customEngine = d.CustomEngine, look = d.Look.ToString(), newTabBackground = d.NewTabBackground.Length > 0 ? d.NewTabBackgroundName : "", downloadFolder = Shared.Prefs.EffectiveDownloadFolder,
             spacesOn = d.SpacesOn, closeIdleDays = d.CloseIdleDays, littleLinks = d.LittleLinks, peek = d.Peek, splitView = d.SplitView, altSplit = d.AltSplit, peekClick = d.PeekClick, peekStays = d.PeekStays, pinsPeek = d.PinsPeek, layout = d.Layout.ToString(), pinsAsRows = d.PinsAsRows, currentProfile = profileId,
             blockTrackers = d.BlockTrackers, siteSearch = d.SiteSearch, siteStylesOn = d.SiteStylesOn, proxyMode = d.ProxyMode.ToString(), proxyServer = d.ProxyServer, proxyUser = d.ProxyUser, proxyHasPassword = ProxyVault.Has, askHello = d.AskHello, fillFromCard = d.FillFromCard,
             spaces = Shared.Book.Spaces.Select(sp => new { id = sp.Id, name = sp.Name, colour = sp.Colour, colour2 = sp.Colour2, strength = sp.Strength.ToString(), icon = sp.IconIndex, shares = sp.SharesSignIns, profile = sp.ProfileId, first = sp.IsFirst }),
@@ -378,6 +380,7 @@ public partial class MainWindow
         BarHost.Visibility = Shared.Prefs.Data.BookmarksBar && !fullScreen ? Visibility.Visible : Visibility.Collapsed;
         BuildBar();
         ApplyAsk();
+        ApplyBackdrop();
         ApplyTabsLayout();
         ApplyLayout();
         ApplyWash();

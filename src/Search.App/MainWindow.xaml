@@ -700,8 +700,11 @@
 
         <!-- An empty tab: the field alone in the middle of the page (Omnibox.swift). -->
         <Grid x:Name="Blank" Background="{DynamicResource Ground}" Visibility="Collapsed">
+          <!-- Settings › Appearance › New tab background: a picture or a GIF, filling the card. -->
+          <Image x:Name="Backdrop" Stretch="UniformToFill" Visibility="Collapsed" IsHitTestVisible="False"
+                 AutomationProperties.AutomationId="NewTabBackground" SizeChanged="Backdrop_SizeChanged" RenderOptions.BitmapScalingMode="HighQuality" />
           <Grid HorizontalAlignment="Stretch" VerticalAlignment="Center" MaxWidth="560" Margin="24,0">
-            <local:DotBall x:Name="Ball" Width="112" Height="112" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,-164,0,0" />
+            <local:RippleOrb x:Name="Ball" AutomationProperties.AutomationId="RippleOrb" Width="112" Height="112" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,-164,0,0" />
             <Border x:Name="FieldSheet" Style="{StaticResource Sheet}" Padding="22,11,11,11" VerticalAlignment="Top">
               <Border.Effect>
                 <DropShadowEffect Color="Black" Opacity="0.06" BlurRadius="24" ShadowDepth="8" Direction="270" />
