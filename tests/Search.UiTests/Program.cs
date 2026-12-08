@@ -94,7 +94,7 @@ try
             if (Math.Abs(p1.R - p2.R) > 24) changed++;
         }
         var mic = window.FindFirstDescendant(cf => cf.ByAutomationId("Dictate")) is not null;
-        Step("Empty tab shows the centred address field with a ball of dots turning above it and a microphone in the field", mic && dark > 60 && (changed > 8 || Trace6().Contains("ball still")), $"mic {mic}, still {Trace6().Contains("ball still")}, dots drawn {dark}, pixels that moved {changed} · " + Shot("new-tab"));
+        Step("Empty tab shows the centred address field with the Ripple orb (thinking: creases chasing over a ball of dots) above it and a microphone in the field", mic && dark > 60 && (changed > 8 || Trace6().Contains("ball still")), $"mic {mic}, still {Trace6().Contains("ball still")}, dots drawn {dark}, pixels that moved {changed} · " + Shot("new-tab"));
     }
 
     Keyboard.Type("you");
@@ -246,6 +246,71 @@ try
         Thread.Sleep(1200);
         Step("Settings › General › Ask with AI off hides the empty tab's Search / Ask switch; on brings it back", flipped && hiddenTraced && askGone && askBack && returned,
             $"switch found {flipped}, hidden traced {hiddenTraced}, gone {askGone}, back on {askBack}, returned {returned} · {offShot} · {blankShot} · {onShot}");
+    }
+
+    {
+        // Settings › Appearance › New tab background: choose a GIF through the file dialog; the empty tab plays it behind the orb; Remove takes it away.
+        var gif = Path.Combine(AppContext.BaseDirectory, "Fixtures", "backdrop.gif");
+        Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.OEM_COMMA);
+        Thread.Sleep(2000);
+        AutomationElement? Find(string name, bool contains = false) =>
+            window.FindAllDescendants(cf => contains ? cf.ByName(name, FlaUI.Core.Definitions.PropertyConditionFlags.MatchSubstring) : cf.ByName(name))
+                .Where(e => !e.IsOffscreen).OrderBy(e => e.BoundingRectangle.Left).FirstOrDefault();
+        var nav = Find("Appearance", contains: true);
+        if (nav is not null) { Mouse.Click(CentreOf(nav)); Thread.Sleep(1200); }
+        var choose = Find("Choose…");
+        if (choose is not null) Mouse.Click(CentreOf(choose));
+        // The file dialog: its name box has the keys. Type the GIF's path and open it.
+        var dialogUp = Await(() => automation.GetDesktop().FindFirstDescendant(cf => cf.ByName("New tab background")) is not null, 8000);
+        Thread.Sleep(1200);
+        Keyboard.Type(gif);
+        Thread.Sleep(500);
+        Keyboard.Press(VirtualKeyShort.RETURN);
+        Keyboard.Release(VirtualKeyShort.RETURN);
+        var chosen = Await(() => Trace6().Contains("backdrop chosen: backdrop.gif"), 8000);
+        var named = Await(() => Find("backdrop.gif") is not null, 4000);
+        var bgSettingsShot = Shot("settings-new-tab-background");
+        Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_T);
+        var bgShown = Await(() => Trace6().Contains("backdrop bgShown: 12 frame(s)"), 10000);
+        Thread.Sleep(1200);
+        var bg = window.FindFirstDescendant(cf => cf.ByAutomationId("NewTabBackground"));
+        var visible = bg is not null && !bg.IsOffscreen;
+        // It plays: a patch of the page's corner, away from the field and the orb, changes from one look to the next.
+        var r = bg?.BoundingRectangle ?? window.BoundingRectangle;
+        var patch = new Rectangle((int)r.Left + 40, (int)r.Top + 40, 120, 80);
+        Bitmap Look() { var bmp = new Bitmap(patch.Width, patch.Height); using var g = Graphics.FromImage(bmp); g.CopyFromScreen(patch.Location, Point.Empty, patch.Size); return bmp; }
+        using var one = Look(); Thread.Sleep(400); using var two = Look();
+        int moved = 0, blue = 0;
+        for (var y = 0; y < patch.Height; y += 2) for (var x = 0; x < patch.Width; x += 2)
+        {
+            var p1 = one.GetPixel(x, y); var p2 = two.GetPixel(x, y);
+            if (p1.B > p1.R + 40) blue++;
+            if (Math.Abs(p1.B - p2.B) + Math.Abs(p1.R - p2.R) > 12) moved++;
+        }
+        var tabShot = Shot("new-tab-background-gif");
+        Step("Settings › Appearance › New tab background: a GIF chosen in the file dialog plays behind the empty tab's orb and field",
+            dialogUp && chosen && named && bgShown && visible && blue > 200 && moved > 20,
+            $"dialog {dialogUp}, chosen {chosen}, named in Settings {named}, 12 frames {bgShown}, visible {visible}, picture pixels {blue}, pixels that moved {moved} · {bgSettingsShot} · {tabShot}");
+
+        Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_W);
+        Thread.Sleep(1200);
+        Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.OEM_COMMA);
+        Thread.Sleep(2000);
+        var nav2 = Find("Appearance", contains: true);
+        if (nav2 is not null) { Mouse.Click(CentreOf(nav2)); Thread.Sleep(1200); }
+        var remove = Find("Remove");
+        if (remove is not null) Mouse.Click(CentreOf(remove));
+        var bgRemoved = Await(() => Trace6().Contains("backdrop bgRemoved"), 6000);
+        Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_T);
+        Thread.Sleep(1500);
+        var bgAfter = window.FindFirstDescendant(cf => cf.ByAutomationId("NewTabBackground"));
+        var bgGone = bgAfter is null || bgAfter.IsOffscreen;
+        var filesGone = !Directory.EnumerateFiles(data, "newtab-background.*").Any();
+        var goneShot = Shot("new-tab-background-bgRemoved");
+        Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_W);
+        Thread.Sleep(1200);
+        Step("Remove takes the background away: the empty tab is plain again and the copy in the data folder is deleted", bgRemoved && bgGone && filesGone,
+            $"remove found {remove is not null}, bgRemoved {bgRemoved}, bgGone {bgGone}, file deleted {filesGone} · {goneShot}");
     }
 
     Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_T);

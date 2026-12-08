@@ -84,6 +84,7 @@ public partial class MainWindow : Window
         PreviewMouseDown += Window_PreviewMouseDown;
         Stage.SizeChanged += (_, _) => RoundLiveView();
         InitLittle();
+        InitBackdrop();
         LocationChanged += (_, _) => InlinePopup.IsOpen = false;
         Deactivated += (_, _) => InlinePopup.IsOpen = false;
     }
