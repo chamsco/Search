@@ -24,4 +24,5 @@ jobs:
           "DLL: $($dll.FullName)"
           $ex = & $dumpbin.FullName /exports $dll.FullName
           "export count: " + ($ex | Select-String ' WK').Count
-          $ex | Select-String 'WKView|WKPageLoadURL|WKPageGoBack|WKPageCopyTitle|WKPageSetPageNavigationClient|WKPageEvaluateJavaScript|WKHTTPCookieStore|WKWebsiteDataStore|WKContextCreate|WKPageConfiguration|WKPageSetCustomUserAgent|WKPageFindString|WKPageSetPageLoaderClient|WKPageCopyActiveURL|WKUserContentController' | ForEach-Object { $_.Line.Trim() }
+          $ex | Select-String ' WK' | ForEach-Object { ($_.Line.Trim() -split '\s+')[-1] } | Set-Content exports.txt
+          Get-Content exports.txt | Select-String 'Cookie|DataStoreConfiguration|WKView|StateClient|UIClient|NavigationClient|Evaluate|WKStringCreate|WKStringGet|WKURLCreate|WKURLCopy|WKRelease|WKRetain|Find|ZoomFactor|UserAgent|CanGo|CopyTitle|ActiveURL|LoadURL|Reload|GoBack|GoForward|Playwright|WKPageClose|WKContextCreate|BackingScale|DataStoreCreate|SetWebsiteDataStore|DataStoreGetDefault|WKPreferencesCreate|Focus|WKPageSetPageUIClient' | ForEach-Object { $_.Line }
