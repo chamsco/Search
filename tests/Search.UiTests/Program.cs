@@ -78,6 +78,133 @@ try
 {
     window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
     Step("Launch Search.exe with an empty data folder", window is not null, window?.Title);
+    // ---- two engines: a tab in Chromium or WebKit, switched with one click, signed in on both ----
+    void WebKitSteps()
+    {
+        Quit();
+        var wkPort = 19030 + Random.Shared.Next(0, 50);
+        var wkServer = new System.Net.HttpListener();
+        wkServer.Prefixes.Add($"http://localhost:{wkPort}/");
+        wkServer.Start();
+        _ = Task.Run(async () =>
+        {
+            while (wkServer.IsListening)
+            {
+                try
+                {
+                    var ctx = await wkServer.GetContextAsync();
+                    var path = ctx.Request.Url!.AbsolutePath;
+                    var ua = ctx.Request.UserAgent ?? "";
+                    var engine = ua.Contains("Chrome/") ? "chromium" : ua.Contains("Safari/") ? "webkit" : "other";
+                    // Sets a cookie the page's script can't see (HttpOnly), then shows what the server is sent.
+                    if (path is "/setcookie" or "/setwk")
+                    {
+                        ctx.Response.AppendHeader("Set-Cookie", path == "/setcookie" ? "sid=abc; Path=/; HttpOnly; Max-Age=86400" : "wk=yes; Path=/; HttpOnly; Max-Age=86400");
+                        ctx.Response.Redirect("/who");
+                        ctx.Response.Close();
+                        continue;
+                    }
+                    var cookies = (ctx.Request.Headers["Cookie"] ?? "none").Replace(" ", "");
+                    var html = $"<!doctype html><title>who:{cookies}|{engine}</title><body style='font:20px sans-serif;padding:24px'><h1>Engine: {engine}</h1><p>Cookies the server was sent: {System.Net.WebUtility.HtmlEncode(cookies)}</p><p style='font:13px monospace'>{System.Net.WebUtility.HtmlEncode(ua)}</p><p>A word to find: harbour harbour</p>";
+                    var bytes = System.Text.Encoding.UTF8.GetBytes(html);
+                    ctx.Response.ContentType = "text/html; charset=utf-8";
+                    ctx.Response.OutputStream.Write(bytes, 0, bytes.Length);
+                    ctx.Response.Close();
+                }
+                catch { }
+            }
+        });
+        var wkOrigin = $"http://localhost:{wkPort}";
+        data = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "search-ui-wk-" + Guid.NewGuid().ToString("N")[..8])).FullName;
+        File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"httpsUpgrade\":false}");
+        File.WriteAllText(Path.Combine(data, "session.json"), "{\"tabs\":[{\"url\":\"" + wkOrigin + "/setcookie\",\"title\":\"\"}],\"active\":0}");
+        app = Launch();
+        window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
+        window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Maximized);
+        string WinTitle() { try { return window!.Title ?? ""; } catch { return ""; } }
+        string WkTrace() { try { using var fs = new FileStream(Path.Combine(data, "trace.log"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite); using var r = new StreamReader(fs); return string.Join(" / ", r.ReadToEnd().Split('\n').Where(l => l.Contains("engine:") || l.Contains("webkit:")).TakeLast(6).Select(l => l[(l.IndexOf(']') + 2)..].Trim())); } catch { return "no trace"; } }
+        bool WaitTitle(Func<string, bool> ok, int ms = 20000) { var until = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < until) { if (ok(WinTitle())) return true; Thread.Sleep(300); } return ok(WinTitle()); }
+        string Esc(string x) => x.Replace("|", "\\|");
+
+        var inChromium = WaitTitle(t => t.Contains("|chromium") && t.Contains("sid=abc"));
+        Step("A page opens in Chromium by default and is signed in there (an HttpOnly cookie)", inChromium, $"window title: {Esc(WinTitle())} · " + Shot("engine-chromium"));
+
+        Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.SHIFT, VirtualKeyShort.KEY_K);
+        var inWebKit = WaitTitle(t => t.Contains("|webkit"), 30000);
+        var carried = WinTitle().Contains("sid=abc");
+        Step("Ctrl+Shift+K: the same tab reloads in WebKit, and the server sees the cookie carried over from Chromium", inWebKit && carried, $"window title: {Esc(WinTitle())}; trace: {Esc(WkTrace())} · " + Shot("engine-webkit"));
+        var kept = Await(() => SessionText().Contains("\"engine\":\"WebKit\""), 6000);
+        Step("The tab remembers it is a WebKit tab (kept in the session)", kept, kept ? "engine: WebKit in session.json" : Esc(SessionText()));
+
+        Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_F);
+        Keyboard.Type("harbour");
+        Thread.Sleep(2000);
+        var wkFind = PopupText("FindCount");
+        Step("Ctrl+F in a WebKit tab: matches are found and counted", wkFind.Contains("of 2"), $"popup says: {Esc(wkFind)} · " + Shot("engine-webkit-find"));
+        Keyboard.Press(VirtualKeyShort.ESCAPE);
+        Thread.Sleep(600);
+
+        Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_L);
+        Keyboard.Type("https://example.com/");
+        Keyboard.Press(VirtualKeyShort.RETURN);
+        var secure = WaitTitle(t => t.StartsWith("Example Domain"), 25000);
+        Step("A tab switched to WebKit stays WebKit for the next site: an https page loads in WebKit", secure && WkTrace().Contains("example.com"), $"window title: {Esc(WinTitle())}; trace: {Esc(WkTrace())} · " + Shot("engine-webkit-https"));
+
+        Chord(VirtualKeyShort.ALT, VirtualKeyShort.LEFT);
+        var back = WaitTitle(t => t.Contains("|webkit"), 15000);
+        Step("Alt+Left with the WebKit page focused goes back, in WebKit", back, $"window title: {Esc(WinTitle())} · " + Shot("engine-webkit-back"));
+
+        Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_L);
+        Keyboard.Type(wkOrigin + "/setwk");
+        Keyboard.Press(VirtualKeyShort.RETURN);
+        var wkSigned = WaitTitle(t => t.Contains("wk=yes") && t.Contains("|webkit"));
+        Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.SHIFT, VirtualKeyShort.KEY_K);
+        var backToChromium = WaitTitle(t => t.Contains("|chromium") && t.Contains("wk=yes"), 30000);
+        Step("Signed in again in WebKit, then switched back: Chromium is sent WebKit's cookie too", wkSigned && backToChromium, $"window title: {Esc(WinTitle())}; trace: {Esc(WkTrace())} · " + Shot("engine-back-to-chromium"));
+
+        // Settings › Sites › Web engine: localhost always in WebKit, then a new tab for it opens there.
+        Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.OEM_COMMA);
+        Thread.Sleep(3500);
+        AutomationElement? hostBox = null;
+        for (var i = 0; i < 4 && hostBox is null; i++)
+        {
+            if (i < 2 && window.FindFirstDescendant(cf => cf.ByName("Sites")) is { } nav) Mouse.Click(CentreOf(nav));
+            else Mouse.Click(new Point(window!.BoundingRectangle.Left + 293, window.BoundingRectangle.Top + 257));
+            Thread.Sleep(1200);
+            Await(() => (hostBox = window.FindFirstDescendant(cf => cf.ByName("Site for the engine"))) is not null, 3000);
+        }
+        var section = hostBox is not null;
+        var sectionShot = Shot("engine-settings");
+        if (hostBox is not null)
+        {
+            Mouse.Click(CentreOf(hostBox));
+            Thread.Sleep(400);
+            Keyboard.Type("localhost");
+            Thread.Sleep(300);
+            if (window.FindAllDescendants(cf => cf.ByName("Set")).FirstOrDefault(e => e.ControlType == FlaUI.Core.Definitions.ControlType.Button) is { } setBtn) Mouse.Click(CentreOf(setBtn));
+            else Keyboard.Press(VirtualKeyShort.RETURN);
+        }
+        var siteKept = Await(() => DataText("site-engines.json").Contains("localhost"), 6000);
+        Step("Settings › Sites › Web engine: set localhost to always use WebKit", section && siteKept, $"section shown: {section}, kept: {Esc(DataText("site-engines.json"))} · {sectionShot} · " + Shot("engine-site-set"));
+
+        Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_T);
+        Keyboard.Type(wkOrigin + "/who");
+        Keyboard.Press(VirtualKeyShort.RETURN);
+        var bySite = WaitTitle(t => t.Contains("|webkit"), 30000);
+        Step("A new tab for that site opens in WebKit on its own (the site's choice)", bySite, $"window title: {Esc(WinTitle())} · " + Shot("engine-by-site"));
+
+        Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_T);
+        Keyboard.Type("https://example.org/");
+        Keyboard.Press(VirtualKeyShort.RETURN);
+        WaitTitle(t => t.StartsWith("Example Domain"), 20000);
+        Thread.Sleep(1500);
+        string LastStage() { try { using var fs = new FileStream(Path.Combine(data, "trace.log"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite); using var r = new StreamReader(fs); return r.ReadToEnd().Split('\n').LastOrDefault(l => l.Contains("stage shows") && l.Contains("example.org")) ?? ""; } catch { return ""; } }
+        var mixed = LastStage();
+        Step("Other sites still open in Chromium (Auto), so tabs of both engines sit side by side in the column", mixed.Contains("(Chromium)"), $"{Esc(mixed.Trim())} · " + Shot("engine-mixed"));
+        wkServer.Stop();
+    }
+    if (args.Length > 2 && args[2] == "webkit") { WebKitSteps(); throw new SkipRest(); }
+
     window!.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Maximized);
     Thread.Sleep(4000);
     {
@@ -1884,7 +2011,9 @@ try
     try { tls?.Kill(true); } catch { }
     try { using var my = new System.Security.Cryptography.X509Certificates.X509Store(System.Security.Cryptography.X509Certificates.StoreName.My, System.Security.Cryptography.X509Certificates.StoreLocation.CurrentUser); my.Open(System.Security.Cryptography.X509Certificates.OpenFlags.ReadWrite); my.Remove(cliPfx); } catch { }
     server.Stop();
+    WebKitSteps();
 }
+catch (SkipRest) { }
 catch (Exception e)
 {
     Step("Unexpected error", false, e.Message.Replace("|", "\\|").ReplaceLineEndings(" "));
@@ -1908,3 +2037,5 @@ finally
 File.WriteAllLines(Path.Combine(outDir, "steps.md"),
     new[] { "| # | Step | Result | Note / screenshot |", "|---|---|---|---|" }.Concat(steps));
 return failures == 0 ? 0 : 1;
+
+sealed class SkipRest : Exception { }

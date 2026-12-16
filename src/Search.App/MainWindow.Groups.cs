@@ -191,7 +191,7 @@ public partial class MainWindow
     void HeadField_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (sender is not TextBox { DataContext: RowHeading h } box) return;
-        if (e.Key == Key.Enter) { CommitHeading(h, box.Text); e.Handled = true; Dispatcher.BeginInvoke(() => (live?.View as UIElement)?.Focus()); }
+        if (e.Key == Key.Enter) { CommitHeading(h, box.Text); e.Handled = true; Dispatcher.BeginInvoke(() => live?.Page?.Focus()); }
         else if (e.Key == Key.Escape) { h.Editing = false; e.Handled = true; }
     }
 

@@ -94,6 +94,7 @@ public static class Commands
         new("tabs.rename", "Rename Tab", CommandSection.Tabs, null),
         new("tabs.copyMarkdown", "Copy as Markdown Link", CommandSection.Tabs, null),
         new("tabs.closeOthers", "Close Other Tabs", CommandSection.Tabs, null),
+        new("tabs.switchEngine", "Switch Web Engine (Chromium / WebKit)", CommandSection.Tabs, K("K", shift: true)),
 
         new("bookmarks.add", "Add This Page", CommandSection.Bookmarks, K("B", shift: true)),
         new("bookmarks.bar", "Show Bookmarks Bar", CommandSection.Bookmarks, K("B", alt: true)),

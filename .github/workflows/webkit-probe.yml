@@ -1,28 +1,33 @@
-name: WebKit probe
+name: WebKit quick check
 on:
   push:
     branches: [claude/project-thread-gyiigr]
 jobs:
-  probe:
+  webkit:
     runs-on: windows-latest
     steps:
-      - name: Download Playwright WebKit for Windows
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet publish src/Search.App -c Release -r win-x64 --self-contained true -o out/win-x64
+      - shell: pwsh
+        run: ./installer/fetch-webkit.ps1 -Out out/win-x64
+      - name: Try the WebKit steps
+        id: ui
+        continue-on-error: true
+        run: dotnet run --project tests/Search.UiTests -c Release -- out/win-x64/Search.exe out/screens webkit
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: webkit-screens
+          path: out/screens
+      - name: Show
+        if: always()
         shell: pwsh
         run: |
-          $urls = @('https://cdn.playwright.dev/builds/webkit/2405/webkit-win64.zip','https://playwright.azureedge.net/builds/webkit/2405/webkit-win64.zip')
-          foreach ($u in $urls) { try { Invoke-WebRequest $u -OutFile wk.zip; break } catch { Write-Host "fail $u" } }
-          Expand-Archive wk.zip wk
-          Get-ChildItem wk -Recurse -File | Sort-Object Length -Descending | Select-Object -First 40 FullName, Length | Format-Table -AutoSize | Out-String -Width 300
-          "TOTAL MB: " + [math]::Round(((Get-ChildItem wk -Recurse -File | Measure-Object Length -Sum).Sum / 1MB),1)
-      - name: Exports
-        shell: pwsh
-        run: |
-          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
-          $dumpbin = Get-ChildItem "$vs\VC\Tools\MSVC" -Recurse -Filter dumpbin.exe | Where-Object FullName -match 'Hostx64\\x64' | Select-Object -First 1
-          $dll = Get-ChildItem wk -Recurse -Filter WebKit2.dll | Select-Object -First 1
-          if (-not $dll) { $dll = Get-ChildItem wk -Recurse -Filter WebKit.dll | Select-Object -First 1 }
-          "DLL: $($dll.FullName)"
-          $ex = & $dumpbin.FullName /exports $dll.FullName
-          "export count: " + ($ex | Select-String ' WK').Count
-          $ex | Select-String ' WK' | ForEach-Object { ($_.Line.Trim() -split '\s+')[-1] } | Set-Content exports.txt
-          Get-Content exports.txt | Select-String 'Cookie|DataStoreConfiguration|WKView|StateClient|UIClient|NavigationClient|Evaluate|WKStringCreate|WKStringGet|WKURLCreate|WKURLCopy|WKRelease|WKRetain|Find|ZoomFactor|UserAgent|CanGo|CopyTitle|ActiveURL|LoadURL|Reload|GoBack|GoForward|Playwright|WKPageClose|WKContextCreate|BackingScale|DataStoreCreate|SetWebsiteDataStore|DataStoreGetDefault|WKPreferencesCreate|Focus|WKPageSetPageUIClient' | ForEach-Object { $_.Line }
+          Get-Content out/screens/steps.md -ErrorAction SilentlyContinue
+          Get-Content out/screens/trace.log -ErrorAction SilentlyContinue | Select-Object -Last 80
+          Get-Content out/screens/crash.log -ErrorAction SilentlyContinue
+      - if: steps.ui.outcome == 'failure'
+        run: exit 1

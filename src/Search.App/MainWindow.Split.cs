@@ -62,7 +62,7 @@ public partial class MainWindow
         {
             ClearChrome();
             FillBlank();
-            if (live.View is { } v) Fill(v);
+            if (live.Page is { } v) Fill(v);
             return;
         }
         if (chromeFor != sp.Id || frames.Count != sp.Tabs.Count) BuildChrome(sp);
@@ -123,7 +123,7 @@ public partial class MainWindow
     void Drop(Tab t)
     {
         tabs.Remove(t);
-        if (t.View is not null) { Stage.Children.Remove(t.View); t.View.Dispose(); t.View = null; }
+        DropPage(t);
         if (t == live) { live.Live = false; live = null; }
     }
 
@@ -139,7 +139,7 @@ public partial class MainWindow
         SaveSoon();
     }
 
-    static void Fill(WebView2 v)
+    static void Fill(System.Windows.Interop.HwndHost v)
     {
         v.HorizontalAlignment = HorizontalAlignment.Stretch;
         v.VerticalAlignment = VerticalAlignment.Stretch;
@@ -219,7 +219,7 @@ public partial class MainWindow
                 Blank.Visibility = Visibility.Visible;
                 hasField = true;
             }
-            else if (TabById(sp.Tabs[i])?.View is { } v)
+            else if (TabById(sp.Tabs[i])?.Page is { } v)
             {
                 v.HorizontalAlignment = HorizontalAlignment.Left;
                 v.VerticalAlignment = VerticalAlignment.Top;
