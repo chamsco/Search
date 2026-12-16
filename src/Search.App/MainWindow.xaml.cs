@@ -350,7 +350,7 @@ public partial class MainWindow : Window
         core.ContainsFullScreenElementChanged += (_, _) => FullScreen(core.ContainsFullScreenElement);
 
         if (t == live) RoundLiveView();
-        SetCarriedCookies(t, core);
+        await SetCarriedCookies(t, core);
         if (navigate && !t.IsBlank) core.Navigate(NavTarget(t.Url));
     }
 

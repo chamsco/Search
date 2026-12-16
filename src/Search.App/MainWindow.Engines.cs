@@ -169,9 +169,10 @@ public partial class MainWindow
     }
 
     /// <summary>Sets cookies brought over from WebKit into a Chromium page that has not loaded yet.</summary>
-    void SetCarriedCookies(Tab t, CoreWebView2 core)
+    async Task SetCarriedCookies(Tab t, CoreWebView2 core)
     {
         if (!cookiesFor.Remove(t, out var list)) return;
+        var set = 0;
         foreach (var c in list)
         {
             try
@@ -179,12 +180,17 @@ public partial class MainWindow
                 var k = core.CookieManager.CreateCookie(c.Name, c.Value, c.Domain, c.Path);
                 k.IsHttpOnly = c.HttpOnly;
                 k.IsSecure = c.Secure;
-                k.SameSite = (CoreWebView2CookieSameSiteKind)Math.Clamp(c.SameSite, 0, 2);
+                // WebKit writes a cookie set without SameSite as None; Chromium refuses None without Secure, and takes such a cookie as Lax.
+                k.SameSite = c.SameSite == EngineCookie.SameSiteNone && !c.Secure ? CoreWebView2CookieSameSiteKind.Lax : (CoreWebView2CookieSameSiteKind)Math.Clamp(c.SameSite, 0, 2);
                 if (c.Expires is { } e) k.Expires = e.UtcDateTime;
                 core.CookieManager.AddOrUpdateCookie(k);
+                set++;
             }
             catch (Exception e) { App.Log(e); }
         }
+        // Reading them back makes sure they are in before the page asks for itself.
+        var now = await core.CookieManager.GetCookiesAsync("");
+        App.Trace($"engine: set {set} cookie(s) from WebKit in Chromium ({now.Count} there now)");
     }
 
     // MARK: - what the page's buttons do, in either engine
