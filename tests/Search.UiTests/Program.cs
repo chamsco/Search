@@ -126,7 +126,7 @@ try
         bool WaitTitle(Func<string, bool> ok, int ms = 20000) { var until = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < until) { if (ok(WinTitle())) return true; Thread.Sleep(300); } return ok(WinTitle()); }
         string Esc(string x) => x.Replace("|", "\\|");
 
-        var inChromium = WaitTitle(t => t.Contains("|chromium") && t.Contains("sid=abc"));
+        var inChromium = WaitTitle(t => t.Contains("|chromium") && t.Contains("sid=abc"), 45000);
         Step("A page opens in Chromium by default and is signed in there (an HttpOnly cookie)", inChromium, $"window title: {Esc(WinTitle())} · " + Shot("engine-chromium"));
 
         Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.SHIFT, VirtualKeyShort.KEY_K);

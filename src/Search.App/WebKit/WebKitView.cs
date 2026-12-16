@@ -86,7 +86,9 @@ public sealed unsafe class WebKitView : HwndHost
         WK.WKPageConfigurationSetContext(conf, context);
         WK.WKPageConfigurationSetPreferences(conf, prefs);
         WK.WKPageConfigurationSetWebsiteDataStore(conf, StoreFor(storeName));
-        view = WK.WKViewCreate(new WK.RECT(), conf, parent.Handle);
+        // WebKit's window sits in one of Search's own: WPF hooks the window it hosts, and WebKit's must be left to WebKit.
+        box = CreateWindowExW(0, "Static", "", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN, 0, 0, 1, 1, parent.Handle, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+        view = WK.WKViewCreate(new WK.RECT(), conf, box);
         WK.WKRelease(prefs);
         WK.WKRelease(conf);
         WK.WKViewSetIsInWindow(view, true);
@@ -112,30 +114,49 @@ public sealed unsafe class WebKitView : HwndHost
         WK.WKRelease(app);
         if (zoom != 1) WK.WKPageSetPageZoomFactor(page, zoom);
 
-        var hwnd = WK.WKViewGetWindow(view);
+        kit = WK.WKViewGetWindow(view);
         if (pending is { } url) { pending = null; Load(url); }
-        App.Trace($"webkit: view {hwnd} made for {(storeName ?? "default store")}, agent {UserAgent}");
-        return new HandleRef(this, hwnd);
+        App.Trace($"webkit: view {kit} made for {(storeName ?? "default store")}, agent {UserAgent}");
+        return new HandleRef(this, box);
     }
 
     protected override void DestroyWindowCore(HandleRef hwnd)
     {
         closed = true;
+        // The order WebKit's own MiniBrowser goes in: the clients are taken away, the windows go (WebKit's with its parent),
+        // and only then is the view let go, so nothing queued for WebKit's window finds it gone.
         if (page != IntPtr.Zero)
         {
-            // WebKit can still call back while the page closes: it gets no client to call, and the handle it was given stays valid.
             WK.WKPageSetPageStateClient(page, null);
             WK.WKPageSetPageUIClient(page, null);
-            WK.WKPageClose(page);
             page = IntPtr.Zero;
         }
-        if (view != IntPtr.Zero) { WK.WKRelease(view); view = IntPtr.Zero; }
-        // Freed a moment later, once anything WebKit had already queued for this view has run (and found it closed).
+        kit = IntPtr.Zero;
+        if (box != IntPtr.Zero) { DestroyWindow(box); box = IntPtr.Zero; }
+        var v = view; view = IntPtr.Zero;
         var handle = self;
-        if (handle.IsAllocated) Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, () => { if (handle.IsAllocated) handle.Free(); });
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, () =>
+        {
+            if (v != IntPtr.Zero) WK.WKRelease(v);
+            if (handle.IsAllocated) handle.Free();
+        });
     }
 
     bool closed;
+    IntPtr box, kit;
+
+    const int WS_CHILD = 0x40000000, WS_VISIBLE = 0x10000000, WS_CLIPCHILDREN = 0x02000000;
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern IntPtr CreateWindowExW(int ex, string cls, string name, int style, int x, int y, int w, int h, IntPtr parent, IntPtr menu, IntPtr inst, IntPtr param);
+    [DllImport("user32.dll")] static extern bool DestroyWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern bool MoveWindow(IntPtr hwnd, int x, int y, int w, int h, bool repaint);
+
+    /// <summary>WPF places the box; WebKit's window fills it.</summary>
+    protected override void OnWindowPositionChanged(Rect rcBoundingBox)
+    {
+        base.OnWindowPositionChanged(rcBoundingBox);
+        if (kit != IntPtr.Zero) MoveWindow(kit, 0, 0, Math.Max(1, (int)rcBoundingBox.Width), Math.Max(1, (int)rcBoundingBox.Height), true);
+    }
 
     public void Navigate(string url) { if (page == IntPtr.Zero) pending = url; else Load(url); }
     void Load(string url) { Source = url; var u = WK.Url(url); WK.WKPageLoadURL(page, u); WK.WKRelease(u); }
@@ -227,8 +248,8 @@ public sealed unsafe class WebKitView : HwndHost
     protected override void OnGotFocus(RoutedEventArgs e)
     {
         base.OnGotFocus(e);
-        if (Handle != IntPtr.Zero) SetFocus(Handle);
+        if (kit != IntPtr.Zero) SetFocus(kit);
     }
 
-    protected override bool TabIntoCore(TraversalRequest request) { if (Handle != IntPtr.Zero) SetFocus(Handle); return true; }
+    protected override bool TabIntoCore(TraversalRequest request) { if (kit != IntPtr.Zero) SetFocus(kit); return true; }
 }
