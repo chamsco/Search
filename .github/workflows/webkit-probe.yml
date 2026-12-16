@@ -1,0 +1,27 @@
+name: WebKit probe
+on:
+  push:
+    branches: [claude/project-thread-gyiigr]
+jobs:
+  probe:
+    runs-on: windows-latest
+    steps:
+      - name: Download Playwright WebKit for Windows
+        shell: pwsh
+        run: |
+          $urls = @('https://cdn.playwright.dev/builds/webkit/2405/webkit-win64.zip','https://playwright.azureedge.net/builds/webkit/2405/webkit-win64.zip')
+          foreach ($u in $urls) { try { Invoke-WebRequest $u -OutFile wk.zip; break } catch { Write-Host "fail $u" } }
+          Expand-Archive wk.zip wk
+          Get-ChildItem wk -Recurse -File | Sort-Object Length -Descending | Select-Object -First 40 FullName, Length | Format-Table -AutoSize | Out-String -Width 300
+          "TOTAL MB: " + [math]::Round(((Get-ChildItem wk -Recurse -File | Measure-Object Length -Sum).Sum / 1MB),1)
+      - name: Exports
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $dumpbin = Get-ChildItem "$vs\VC\Tools\MSVC" -Recurse -Filter dumpbin.exe | Where-Object FullName -match 'Hostx64\\x64' | Select-Object -First 1
+          $dll = Get-ChildItem wk -Recurse -Filter WebKit2.dll | Select-Object -First 1
+          if (-not $dll) { $dll = Get-ChildItem wk -Recurse -Filter WebKit.dll | Select-Object -First 1 }
+          "DLL: $($dll.FullName)"
+          $ex = & $dumpbin.FullName /exports $dll.FullName
+          "export count: " + ($ex | Select-String ' WK').Count
+          $ex | Select-String 'WKView|WKPageLoadURL|WKPageGoBack|WKPageCopyTitle|WKPageSetPageNavigationClient|WKPageEvaluateJavaScript|WKHTTPCookieStore|WKWebsiteDataStore|WKContextCreate|WKPageConfiguration|WKPageSetCustomUserAgent|WKPageFindString|WKPageSetPageLoaderClient|WKPageCopyActiveURL|WKUserContentController' | ForEach-Object { $_.Line.Trim() }
