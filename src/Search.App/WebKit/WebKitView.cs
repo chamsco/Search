@@ -120,10 +120,22 @@ public sealed unsafe class WebKitView : HwndHost
 
     protected override void DestroyWindowCore(HandleRef hwnd)
     {
-        if (page != IntPtr.Zero) { WK.WKPageClose(page); page = IntPtr.Zero; }
+        closed = true;
+        if (page != IntPtr.Zero)
+        {
+            // WebKit can still call back while the page closes: it gets no client to call, and the handle it was given stays valid.
+            WK.WKPageSetPageStateClient(page, null);
+            WK.WKPageSetPageUIClient(page, null);
+            WK.WKPageClose(page);
+            page = IntPtr.Zero;
+        }
         if (view != IntPtr.Zero) { WK.WKRelease(view); view = IntPtr.Zero; }
-        if (self.IsAllocated) self.Free();
+        // Freed a moment later, once anything WebKit had already queued for this view has run (and found it closed).
+        var handle = self;
+        if (handle.IsAllocated) Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, () => { if (handle.IsAllocated) handle.Free(); });
     }
+
+    bool closed;
 
     public void Navigate(string url) { if (page == IntPtr.Zero) pending = url; else Load(url); }
     void Load(string url) { Source = url; var u = WK.Url(url); WK.WKPageLoadURL(page, u); WK.WKRelease(u); }
@@ -191,7 +203,7 @@ public sealed unsafe class WebKitView : HwndHost
     /// <summary>Nothing thrown in a callback may cross back into WebKit.</summary>
     static void Guard(IntPtr info, Action<WebKitView> act)
     {
-        try { if (Of(info) is { page: not 0 } v) act(v); }
+        try { if (Of(info) is { page: not 0, closed: false } v) act(v); }
         catch (Exception e) { App.Log(e); }
     }
 

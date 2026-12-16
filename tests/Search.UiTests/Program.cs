@@ -148,7 +148,9 @@ try
         Keyboard.Type("https://example.com/");
         Keyboard.Press(VirtualKeyShort.RETURN);
         var secure = WaitTitle(t => t.StartsWith("Example Domain"), 25000);
-        Step("A tab switched to WebKit stays WebKit for the next site: an https page loads in WebKit", secure && WkTrace().Contains("example.com"), $"window title: {Esc(WinTitle())}; trace: {Esc(WkTrace())} · " + Shot("engine-webkit-https"));
+        string StageOf(string url) { try { using var fs = new FileStream(Path.Combine(data, "trace.log"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite); using var r = new StreamReader(fs); return r.ReadToEnd().Split('\n').LastOrDefault(l => l.Contains("stage shows") && l.Contains(url))?.Trim() ?? ""; } catch { return ""; } }
+        Await(() => StageOf("example.com").Length > 0, 3000);
+        Step("A tab switched to WebKit stays WebKit for the next site: an https page loads in WebKit", secure && StageOf("example.com").Contains("(WebKit)"), $"window title: {Esc(WinTitle())}; {Esc(StageOf("example.com"))} · " + Shot("engine-webkit-https"));
 
         Chord(VirtualKeyShort.ALT, VirtualKeyShort.LEFT);
         var back = WaitTitle(t => t.Contains("|webkit"), 15000);

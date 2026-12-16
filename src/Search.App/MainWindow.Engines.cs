@@ -91,13 +91,31 @@ public partial class MainWindow
             var raw = await k.ExecuteScriptAsync("(document.querySelector('link[rel~=\"icon\"]') || {}).href || (location.origin + '/favicon.ico')");
             var href = JsonSerializer.Deserialize<string>(raw);
             if (href is null || !Uri.TryCreate(href, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https")) return;
-            var bytes = await iconClient.GetByteArrayAsync(u);
-            if (Decode(bytes) is not { } image || t.Kit != k) return;
+            using var answer = await iconClient.GetAsync(u);
+            if (!answer.IsSuccessStatusCode || answer.Content.Headers.ContentType?.MediaType?.StartsWith("image/") != true) return;
+            var bytes = await answer.Content.ReadAsByteArrayAsync();
+            if (QuietDecode(bytes) is not { } image || t.Kit != k) return;
             t.Icon = image;
             if (Address.Host(t.Url) is { } host) try { File.WriteAllBytes(FaviconFile(host), bytes); } catch (IOException) { }
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or NotSupportedException) { }
         catch (Exception e) { App.Log(e); }
+    }
+
+    /// <summary>An icon from a site may be anything: one that doesn't decode just leaves the letter, without a log entry.</summary>
+    static System.Windows.Media.ImageSource? QuietDecode(byte[] bytes)
+    {
+        try
+        {
+            var image = new System.Windows.Media.Imaging.BitmapImage();
+            image.BeginInit();
+            image.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+            image.StreamSource = new MemoryStream(bytes);
+            image.EndInit();
+            image.Freeze();
+            return image;
+        }
+        catch (Exception e) when (e is NotSupportedException or FileFormatException or System.Runtime.InteropServices.COMException or InvalidOperationException) { return null; }
     }
 
     /// <summary>Takes a tab's page away, whichever engine drew it.</summary>
