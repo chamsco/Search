@@ -47,7 +47,8 @@ public static class Commands
     {
         new("app.settings", "Settings…", CommandSection.App, K(",")),
         new("app.quit", "Quit Search", CommandSection.App, K("Q", shift: true)),
-        new("app.library", "Library", CommandSection.App, K("L", shift: true)),
+        new("app.library", "Trove", CommandSection.App, K("L", shift: true)),
+        new("app.troveSave", "Save Page to Trove", CommandSection.App, K("S", alt: true, shift: true)),
         new("app.extensions", "Extensions", CommandSection.App, K("E", shift: true)),
         new("app.passwords", "Passwords…", CommandSection.App, null),
 

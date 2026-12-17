@@ -1677,6 +1677,51 @@ try
     Step("Take Screenshot from the tab menu: the page is saved to Pictures › Screenshots and a card says so", shotCard && shotFile, $"card: {shotCard}, file: {shotFile} · " + Shot("column-screenshot"));
     ClickCardAway("Done", "Screenshot saved");
 
+    // The Trove (was the Library): the screenshot went in by itself, the tab menu and the page's own right-click menu save to it,
+    // and hovering its door lights it up and raises the newest four over the tabs.
+    var shotKept = Await(() => DataText("trove.json").Contains("\"kind\":4"), 8000);
+    Step("The screenshot went into the Trove by itself, sorted under Screenshots", shotKept && DataText("trove.json").Contains("Screenshots"), $"kept: {shotKept} · trace: {string.Join(" / ", Trace6().Split('\n').Where(l => l.Contains("trove saved")).TakeLast(2))}");
+    Mouse.Click(RowPoints6(), MouseButton.Right);
+    Thread.Sleep(900);
+    var troveEntry = MenuEntry("Save to Trove");
+    troveEntry?.Click();
+    var pageKept = Await(() => DataText("trove.json").Contains("/signup"), 8000);
+    Keyboard.Press(VirtualKeyShort.ESCAPE); Thread.Sleep(400);
+    Step("The tab's right-click menu has Save to Trove; it keeps the page", troveEntry is not null && pageKept, $"item: {troveEntry is not null}, kept: {pageKept} · " + Shot("trove-tab-menu"));
+    // The page's own menu: right-click the page itself.
+    var savedBefore = Trace6().Split('\n').Count(l => l.Contains("trove saved"));
+    var pageAt = new Point(window!.BoundingRectangle.Left + 640, window.BoundingRectangle.Top + 420);
+    AutomationElement? pageEntry = null;
+    for (var i = 0; i < 3 && pageEntry is null; i++)
+    {
+        Mouse.Click(pageAt); Thread.Sleep(300);
+        Mouse.Click(pageAt, MouseButton.Right);
+        Await(() => (pageEntry = automation.GetDesktop().FindAllDescendants(cf => cf.ByName("Save Page to Trove")).FirstOrDefault()) is not null, 3000);
+        if (pageEntry is null) { Keyboard.Press(VirtualKeyShort.ESCAPE); Thread.Sleep(300); }
+    }
+    var pageMenuShot = Shot("trove-page-menu");
+    if (pageEntry is not null) { try { pageEntry.Click(); } catch { try { pageEntry.Patterns.Invoke.Pattern.Invoke(); } catch { } } }
+    var viaPage = Await(() => Trace6().Split('\n').Count(l => l.Contains("trove saved")) > savedBefore, 6000);
+    Keyboard.Press(VirtualKeyShort.ESCAPE); Thread.Sleep(300);
+    Step("Right-click on the page: Save Page to Trove is the menu's first item and keeps it", pageEntry is not null && viaPage, $"item: {pageEntry is not null}, saved: {viaPage} · " + pageMenuShot);
+    Fit();
+    var troveDoor = ById("LibraryDoor");
+    if (troveDoor is not null)
+    {
+        Mouse.MoveTo(CentreOf(troveDoor));
+        var lit = Await(() => Trace6().Contains("trove icon lit"), 4000);
+        var stack = Await(() => Trace6().Contains("trove stack shown"), 4000);
+        Thread.Sleep(700);
+        var troveRows = window!.FindAllDescendants(cf => cf.ByAutomationId("TroveRecent")).Length;
+        var hoverShot = Shot("trove-hover");
+        Step("Hovering the Trove's door lights it up, plays its tiles, and the newest things rise over the bottom of the tabs (at most four)", lit && stack && troveRows >= 2 && troveRows <= 4 && troveDoor.Name == "Trove", $"lit: {lit}, stack: {stack}, rows: {troveRows} · " + hoverShot);
+        Mouse.MoveTo(new Point(window.BoundingRectangle.Left + 600, window.BoundingRectangle.Top + 300));
+        var troveGone = Await(() => Trace6().Contains("trove stack hidden") && Trace6().Contains("trove icon dim"), 4000);
+        Thread.Sleep(600);
+        Step("Moving away: the stack sinks back and the tabs come back whole", troveGone && window.FindAllDescendants(cf => cf.ByAutomationId("TroveRecent")).All(r => r.IsOffscreen || r.BoundingRectangle.Height == 0), "hidden: " + troveGone + " · " + Shot("trove-hover-gone"));
+    }
+    else Step("Hovering the Trove's door lights it up, plays its tiles, and the newest things rise over the bottom of the tabs (at most four)", false, "door not found");
+
     // The column never gets narrower than its top row.
     var hideBefore = ById("CollapseSidebar")?.BoundingRectangle.Right ?? 0;
     var edgeAt = new Point(hideBefore + 7, window.BoundingRectangle.Top + 400); // the left half of the edge's grip: the right half is under the page
@@ -1724,7 +1769,7 @@ try
     var doorNote = "";
     for (var i = 0; i < 3 && ById("LibraryTitle") is null; i++)
     {
-        var libDoor = ById("LibraryDoor") ?? OnPage("Library");
+        var libDoor = ById("LibraryDoor") ?? OnPage("Trove");
         if (libDoor is null)
         {
             var seen = window.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Button)).Select(b => { try { return b.AutomationId + "|" + b.Name + "@" + b.BoundingRectangle.Left + "," + b.BoundingRectangle.Top; } catch { return "?"; } }).Where(x => !x.StartsWith("|") || x.Length > 1).Take(40);
@@ -1735,10 +1780,14 @@ try
         Await(() => ById("LibraryTitle") is not null, 5000);
     }
     doorNote += "trace: " + string.Join(" / ", Trace6().Split('\n').Where(l => l.Contains("library")).TakeLast(3));
-    var railCount = new[] { "spaces", "history", "downloads", "bookmarks", "sites", "archive" }.Count(id => ById("Lib-" + id) is not null);
+    var railCount = new[] { "trove", "spaces", "history", "downloads", "bookmarks", "sites", "archive" }.Count(id => ById("Lib-" + id) is not null);
+    var troveShown = Await(() => OnPage("Search your Trove") is not null && ById("LibraryTitle")?.Name == "Trove", 8000);
+    var troveCards = Await(() => OnPage("Topic: Screenshots") is not null, 6000);
+    Step("The Trove door opens the Trove first: what was kept, as cards under topics (Screenshots among them)", troveShown && troveCards, $"trove shown: {troveShown}, screenshot card: {troveCards} · " + Shot("trove-open"));
+    if (ById("Lib-spaces") is { } sBtn) { try { sBtn.Patterns.Invoke.Pattern.Invoke(); } catch { Mouse.Click(CentreOf(sBtn)); } }
     var cardShown = Await(() => OnPage("Personal") is not null, 8000);
     var wide = (ById("Lib-spaces")?.BoundingRectangle.Right ?? 0) > 0 && (window.FindFirstDescendant(cf => cf.ByName("Spaces").And(cf.ByControlType(FlaUI.Core.Definitions.ControlType.Text))) is not null || cardShown);
-    Step("The Library door in the foot widens the column: a rail of six sections down its left, Spaces first with the space as a card", railCount == 6 && cardShown && wide, $"rail buttons: {railCount}, space card: {cardShown}, {doorNote} · " + Shot("library-spaces"));
+    Step("The Trove door in the foot widens the column: a rail of seven sections down its left, Spaces with the space as a card", railCount == 7 && cardShown && wide, $"rail buttons: {railCount}, space card: {cardShown}, {doorNote} · " + Shot("library-spaces"));
     if (ById("Lib-history") is { } hBtn) { try { hBtn.Patterns.Invoke.Pattern.Invoke(); } catch { Mouse.Click(CentreOf(hBtn)); } }
     var histShown = Await(() => OnPage("Search history") is not null, 8000);
     Step("History in the rail: the history list shows inside the column, no tab opened", histShown && ById("LibraryTitle")?.Name == "History", "search box shown: " + histShown + " · " + Shot("library-history"));

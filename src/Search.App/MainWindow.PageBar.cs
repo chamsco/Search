@@ -94,12 +94,13 @@ public partial class MainWindow
             Directory.CreateDirectory(dir);
             var file = Path.Combine(dir, $"Search {DateTime.Now:yyyy-MM-dd HH.mm.ss}.png");
             await File.WriteAllBytesAsync(file, ms.ToArray());
+            KeepScreenshot(file, ms.ToArray(), live);
             ms.Position = 0;
             var image = new System.Windows.Media.Imaging.BitmapImage();
             image.BeginInit(); image.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad; image.StreamSource = ms; image.EndInit();
             try { Clipboard.SetImage(image); } catch { }
             App.Trace("screenshot " + file);
-            Ask("Screenshot saved", "It is on the clipboard and in Pictures › Screenshots.",
+            Ask("Screenshot saved", Shared.Prefs.Data.TroveCatch ? "It is on the clipboard, in Pictures › Screenshots and in your Trove." : "It is on the clipboard and in Pictures › Screenshots.",
             [
                 ("Show in folder", () => System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + file + "\"")),
                 ("Done", () => { }),
