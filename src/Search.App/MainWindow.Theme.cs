@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
@@ -36,6 +37,9 @@ public partial class MainWindow
     {
         themeBody = new StackPanel();
         var sheet = new Border { Style = (Style)FindResource("Sheet"), Padding = new Thickness(12), Width = 284, Margin = new Thickness(16, 16, 16, 24), Child = themeBody };
+        // A popup inherits from the button it opens from, whose font is the icon font: give it the window's own text.
+        sheet.SetResourceReference(TextElement.FontFamilyProperty, "Text");
+        sheet.SetValue(TextElement.FontSizeProperty, 12.0);
         sheet.Effect = new DropShadowEffect { Color = Colors.Black, Opacity = 0.14, BlurRadius = 22, ShadowDepth = 6, Direction = 270 };
         AutomationProperties.SetAutomationId(sheet, "ThemePanel");
         var popup = new Popup
@@ -215,6 +219,14 @@ public partial class MainWindow
         pickerBox = new Border { CornerRadius = new CornerRadius(10), Height = H, Child = canvas, ClipToBounds = true };
         pickerBox.Clip = new RectangleGeometry(new Rect(0, 0, W, H), 10, 10);
         AutomationProperties.SetAutomationId(pickerBox, "ThemePicker");
+        // Borders have no UIA peer: tell where the square is, for the test that presses in it.
+        pickerBox.Loaded += (_, _) =>
+        {
+            if (pickerBox is null || PresentationSource.FromVisual(pickerBox) is null) return;
+            var at = pickerBox.PointToScreen(new Point(0, 0));
+            var far = pickerBox.PointToScreen(new Point(W, H));
+            App.Trace($"theme picker at {at.X:0},{at.Y:0},{far.X - at.X:0},{far.Y - at.Y:0}");
+        };
 
         var hexBox = new TextBox { Text = accent.Length > 0 ? accent.ToUpperInvariant() : "", FontSize = 12, BorderThickness = new Thickness(0), Background = Brushes.Transparent, VerticalContentAlignment = VerticalAlignment.Center };
         hexBox.SetResourceReference(ForegroundProperty, "Ink");

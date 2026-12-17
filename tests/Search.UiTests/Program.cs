@@ -362,12 +362,13 @@ try
         // Any colour: the picker, a press in its green part, and the accent follows with its hex.
         var anyPressed = Press("Any colour");
         Thread.Sleep(800);
-        var picker = Anywhere("ThemePicker") ?? automation.GetDesktop().FindFirstDescendant(cf => cf.ByAutomationId("ThemePicker"));
+        // The picker's square has no UIA peer; the app traces where it is on screen.
+        var spot = System.Text.RegularExpressions.Regex.Matches(Trace6(), @"theme picker at (-?\d+),(-?\d+),(\d+),(\d+)").LastOrDefault();
         var picked = false;
-        if (picker is not null)
+        if (spot is not null)
         {
-            var r = picker.BoundingRectangle;
-            Mouse.Click(new Point((int)(r.Left + r.Width * 0.36), (int)(r.Top + r.Height * 0.8)));
+            int px = int.Parse(spot.Groups[1].Value), py = int.Parse(spot.Groups[2].Value), pw = int.Parse(spot.Groups[3].Value), ph = int.Parse(spot.Groups[4].Value);
+            Mouse.Click(new Point(px + (int)(pw * 0.36), py + (int)(ph * 0.8)));
             picked = Await(() => System.Text.RegularExpressions.Regex.IsMatch(Trace6(), @"theme now Dark Dusk #[0-9A-F]{6}"), 5000);
         }
         Thread.Sleep(1800);
@@ -375,8 +376,8 @@ try
         var green = accentGround.G > accentGround.R + 4 && accentGround.G > accentGround.B;
         var pickShot = Shot("theme-any-colour");
         Step("The panel's colour picker: a press in its green sets the accent (with its hex) and the window leans green",
-            anyPressed && picker is not null && picked && green,
-            $"picker opened {anyPressed}, found {picker is not null}, accent traced {picked}, ground {accentGround.R},{accentGround.G},{accentGround.B} · {pickShot}");
+            anyPressed && spot is not null && picked && green,
+            $"picker opened {anyPressed}, found {spot?.Value ?? "no"}, accent traced {picked}, ground {accentGround.R},{accentGround.G},{accentGround.B} · {pickShot}");
 
         var resetPressed = Press("Reset theme");
         var reset = Await(() => Trace6().Contains("theme now System Ask"), 5000);
