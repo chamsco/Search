@@ -125,7 +125,7 @@ public partial class MainWindow
             if (t.View?.CoreWebView2 is { } c && !File.Exists(ThumbOf(item.Id)))
             {
                 using var ms = new MemoryStream();
-                await c.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Jpeg, ms);
+                await c.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, ms);
                 WriteThumb(ms.ToArray(), item.Id);
                 TroveNudge(false);
             }
@@ -176,8 +176,17 @@ public partial class MainWindow
             using var src = new MemoryStream(bytes);
             var img = new BitmapImage();
             img.BeginInit(); img.CacheOption = BitmapCacheOption.OnLoad; img.DecodePixelWidth = 360; img.StreamSource = src; img.EndInit();
+            // Pages are drawn on a see-through ground here, and a JPEG has no see-through: lay the picture on white first, or it comes out black.
+            var flat = new DrawingVisual();
+            using (var dc = flat.RenderOpen())
+            {
+                dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, img.PixelWidth, img.PixelHeight));
+                dc.DrawImage(img, new Rect(0, 0, img.PixelWidth, img.PixelHeight));
+            }
+            var rt = new RenderTargetBitmap(img.PixelWidth, img.PixelHeight, 96, 96, PixelFormats.Pbgra32);
+            rt.Render(flat);
             var enc = new JpegBitmapEncoder { QualityLevel = 78 };
-            enc.Frames.Add(BitmapFrame.Create(img));
+            enc.Frames.Add(BitmapFrame.Create(rt));
             using var f = File.Create(ThumbOf(id));
             enc.Save(f);
         }
@@ -214,6 +223,7 @@ public partial class MainWindow
         item.CustomItemSelected += (_, _) => Dispatcher.BeginInvoke(p.Act);
         e.MenuItems.Insert(0, environment.CreateContextMenuItem("", null, CoreWebView2ContextMenuItemKind.Separator));
         e.MenuItems.Insert(0, item);
+        App.Trace("trove menu " + p.Label);
     }
 
     // ---------- the Trove's page ----------

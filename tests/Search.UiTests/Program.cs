@@ -1691,19 +1691,22 @@ try
     // The page's own menu: right-click the page itself.
     var savedBefore = Trace6().Split('\n').Count(l => l.Contains("trove saved"));
     var pageAt = new Point(window!.BoundingRectangle.Left + 640, window.BoundingRectangle.Top + 420);
-    AutomationElement? pageEntry = null;
-    for (var i = 0; i < 3 && pageEntry is null; i++)
+    // The engine's menu is drawn by Chromium and isn't always in the UIA tree: ours is its first item, so Down then Enter picks it.
+    var pageMenuShot = "";
+    var viaPage = false;
+    for (var i = 0; i < 3 && !viaPage; i++)
     {
-        Mouse.Click(pageAt); Thread.Sleep(300);
+        Mouse.Click(pageAt); Thread.Sleep(400);
         Mouse.Click(pageAt, MouseButton.Right);
-        Await(() => (pageEntry = automation.GetDesktop().FindAllDescendants(cf => cf.ByName("Save Page to Trove")).FirstOrDefault()) is not null, 3000);
-        if (pageEntry is null) { Keyboard.Press(VirtualKeyShort.ESCAPE); Thread.Sleep(300); }
+        Thread.Sleep(1200);
+        if (i == 0) pageMenuShot = Shot("trove-page-menu");
+        Keyboard.Press(VirtualKeyShort.DOWN); Keyboard.Release(VirtualKeyShort.DOWN); Thread.Sleep(250);
+        Keyboard.Press(VirtualKeyShort.RETURN); Keyboard.Release(VirtualKeyShort.RETURN);
+        viaPage = Await(() => Trace6().Split('\n').Count(l => l.Contains("trove saved")) > savedBefore, 4000);
+        if (!viaPage) { Keyboard.Press(VirtualKeyShort.ESCAPE); Thread.Sleep(300); }
     }
-    var pageMenuShot = Shot("trove-page-menu");
-    if (pageEntry is not null) { try { pageEntry.Click(); } catch { try { pageEntry.Patterns.Invoke.Pattern.Invoke(); } catch { } } }
-    var viaPage = Await(() => Trace6().Split('\n').Count(l => l.Contains("trove saved")) > savedBefore, 6000);
-    Keyboard.Press(VirtualKeyShort.ESCAPE); Thread.Sleep(300);
-    Step("Right-click on the page: Save Page to Trove is the menu's first item and keeps it", pageEntry is not null && viaPage, $"item: {pageEntry is not null}, saved: {viaPage} · " + pageMenuShot);
+    var pageMenuNote = string.Join(" / ", Trace6().Split('\n').Where(l => l.Contains("trove menu") || l.Contains("trove saved")).TakeLast(2));
+    Step("Right-click on the page: Save Page to Trove is the menu's first item and keeps it", viaPage, $"saved: {viaPage} · {pageMenuNote} · " + pageMenuShot);
     Fit();
     var troveDoor = ById("LibraryDoor");
     if (troveDoor is not null)
