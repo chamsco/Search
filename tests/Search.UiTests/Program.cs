@@ -321,7 +321,8 @@ try
         Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_T);
         Thread.Sleep(1500);
         var door = window.FindFirstDescendant(cf => cf.ByAutomationId("ThemeDoor"));
-        if (door is not null) Mouse.Click(CentreOf(door));
+        // The maximised window runs under the runner's taskbar, where the corner door sits: press it through UIA, not the mouse.
+        if (door is not null) { try { door.Patterns.Invoke.Pattern.Invoke(); } catch { Mouse.Click(CentreOf(door)); } }
         var panelUp = Await(() => Trace6().Contains("theme panel opened"), 5000);
         Thread.Sleep(700);
         var panelShot = Shot("theme-panel");
@@ -329,7 +330,12 @@ try
         {
             for (var i = 0; i < 3; i++)
             {
-                if (Anywhere(name) is { } el) { Mouse.Click(CentreOf(el)); Thread.Sleep(400); return true; }
+                if (Anywhere(name) is { } el)
+                {
+                    try { el.Patterns.Invoke.Pattern.Invoke(); } catch { Mouse.Click(CentreOf(el)); }
+                    Thread.Sleep(400);
+                    return true;
+                }
                 Thread.Sleep(800);
             }
             return false;
@@ -342,8 +348,10 @@ try
         var wiped = Await(() => Trace6().Contains("theme wipe started"), 4000) && Await(() => Trace6().Contains("theme wipe done"), 6000);
         Thread.Sleep(600);
         // The page's ground, away from the orb and field: dark, and leaning purple (more blue than red, more red than green).
-        var doorBox = window.FindFirstDescendant(cf => cf.ByAutomationId("ThemeDoor"))?.BoundingRectangle ?? window.BoundingRectangle;
-        Color Ground() { using var bmp = new Bitmap(1, 1); using (var g = Graphics.FromImage(bmp)) g.CopyFromScreen(new Point((int)doorBox.Left - 60, (int)doorBox.Top - 10), Point.Empty, new Size(1, 1)); return bmp.GetPixel(0, 0); }
+        // A point of the page's own ground: left of the field, well inside the card and clear of the panel.
+        var fieldBox = window.FindFirstDescendant(cf => cf.ByAutomationId("Dictate"))?.BoundingRectangle ?? window.BoundingRectangle;
+        var shell = window.BoundingRectangle;
+        Color Ground() { using var bmp = new Bitmap(1, 1); using (var g = Graphics.FromImage(bmp)) g.CopyFromScreen(new Point((int)shell.Left + 232 + 60, (int)fieldBox.Top + 120), Point.Empty, new Size(1, 1)); return bmp.GetPixel(0, 0); }
         var duskGround = Ground();
         var purple = duskGround.R < 80 && duskGround.B > duskGround.G + 6 && duskGround.B > duskGround.R;
         var duskShot = Shot("theme-dusk");
