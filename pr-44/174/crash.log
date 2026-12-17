@@ -1,0 +1,50 @@
+[2026-12-17 19:04:18] 1.0.19.174
+System.AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (CoreWebView2 members cannot be accessed after the WebView2 control is disposed.)
+ ---> System.InvalidOperationException: CoreWebView2 members cannot be accessed after the WebView2 control is disposed.
+ ---> System.Runtime.InteropServices.COMException (0x8007139F): The group or resource is not in the correct state to perform the requested operation. (0x8007139F)
+   at Microsoft.Web.WebView2.Core.Raw.ICoreWebView2.ExecuteScript(String javaScript, ICoreWebView2ExecuteScriptCompletedHandler handler)
+   at Microsoft.Web.WebView2.Core.CoreWebView2.ExecuteScriptAsync(String javaScript)
+   --- End of inner exception stack trace ---
+   at Microsoft.Web.WebView2.Core.CoreWebView2.ExecuteScriptAsync(String javaScript)
+   --- End of inner exception stack trace ---
+
+[2026-12-17 19:04:31] 1.0.19.174
+System.AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (CoreWebView2 members cannot be accessed after the WebView2 control is disposed.)
+ ---> System.InvalidOperationException: CoreWebView2 members cannot be accessed after the WebView2 control is disposed.
+ ---> System.Runtime.InteropServices.COMException (0x8007139F): The group or resource is not in the correct state to perform the requested operation. (0x8007139F)
+   at Microsoft.Web.WebView2.Core.Raw.ICoreWebView2.ExecuteScript(String javaScript, ICoreWebView2ExecuteScriptCompletedHandler handler)
+   at Microsoft.Web.WebView2.Core.CoreWebView2.ExecuteScriptAsync(String javaScript)
+   --- End of inner exception stack trace ---
+   at Microsoft.Web.WebView2.Core.CoreWebView2.ExecuteScriptAsync(String javaScript)
+   --- End of inner exception stack trace ---
+
+[2026-12-17 19:04:31] 1.0.19.174
+System.AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (CoreWebView2 members cannot be accessed after the WebView2 control is disposed.)
+ ---> System.InvalidOperationException: CoreWebView2 members cannot be accessed after the WebView2 control is disposed.
+ ---> System.Runtime.InteropServices.COMException (0x8007139F): The group or resource is not in the correct state to perform the requested operation. (0x8007139F)
+   at Microsoft.Web.WebView2.Core.Raw.ICoreWebView2.ExecuteScript(String javaScript, ICoreWebView2ExecuteScriptCompletedHandler handler)
+   at Microsoft.Web.WebView2.Core.CoreWebView2.ExecuteScriptAsync(String javaScript)
+   --- End of inner exception stack trace ---
+   at Microsoft.Web.WebView2.Core.CoreWebView2.ExecuteScriptAsync(String javaScript)
+   --- End of inner exception stack trace ---
+
+[2026-12-17 19:04:42] 1.0.19.174
+System.AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (CoreWebView2 members cannot be accessed after the WebView2 control is disposed.)
+ ---> System.InvalidOperationException: CoreWebView2 members cannot be accessed after the WebView2 control is disposed.
+ ---> System.Runtime.InteropServices.COMException (0x8007139F): The group or resource is not in the correct state to perform the requested operation. (0x8007139F)
+   at Microsoft.Web.WebView2.Core.Raw.ICoreWebView2.ExecuteScript(String javaScript, ICoreWebView2ExecuteScriptCompletedHandler handler)
+   at Microsoft.Web.WebView2.Core.CoreWebView2.ExecuteScriptAsync(String javaScript)
+   --- End of inner exception stack trace ---
+   at Microsoft.Web.WebView2.Core.CoreWebView2.ExecuteScriptAsync(String javaScript)
+   --- End of inner exception stack trace ---
+
+[2026-12-17 19:04:54] 1.0.19.174
+System.AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (CoreWebView2 members cannot be accessed after the WebView2 control is disposed.)
+ ---> System.InvalidOperationException: CoreWebView2 members cannot be accessed after the WebView2 control is disposed.
+ ---> System.Runtime.InteropServices.COMException (0x8007139F): The group or resource is not in the correct state to perform the requested operation. (0x8007139F)
+   at Microsoft.Web.WebView2.Core.Raw.ICoreWebView2.ExecuteScript(String javaScript, ICoreWebView2ExecuteScriptCompletedHandler handler)
+   at Microsoft.Web.WebView2.Core.CoreWebView2.ExecuteScriptAsync(String javaScript)
+   --- End of inner exception stack trace ---
+   at Microsoft.Web.WebView2.Core.CoreWebView2.ExecuteScriptAsync(String javaScript)
+   --- End of inner exception stack trace ---
+

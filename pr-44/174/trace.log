@@ -1,0 +1,124 @@
+[19:03:18.242] ask switch shown
+[19:03:18.268] stage shows 0 page(s) in Personal, live blank
+[19:03:18.269] pill shows 
+[19:03:18.271] ball still: animations are off
+[19:03:18.383] mode pill 28 tall in a field row of 28
+[19:03:18.468] stage check: 0 visible (native 0) in Personal, live blank: 
+[19:03:30.732] stage shows 1 page(s) in Personal, live https://www.google.com/search?q=weather%20paris
+[19:03:30.732] pill shows https://www.google.com/search?q=weather%20paris
+[19:03:30.835] top bar shown (pill 380 px)
+[19:03:30.899] stage check: 1 visible (native 1) in Personal, live https://www.google.com/search?q=weather%20paris: https://www.google.com/search?q=weather%20paris
+[19:03:36.483] stage shows 0 page(s) in Personal, live blank
+[19:03:36.527] pill shows 
+[19:03:36.579] top bar hidden (pill 380 px)
+[19:03:36.642] stage check: 0 visible (native 0) in Personal, live blank: 
+[19:03:37.312] stage shows 1 page(s) in Personal, live https://example.com
+[19:03:37.312] pill shows https://example.com
+[19:03:37.345] top bar shown (pill 380 px)
+[19:03:37.395] stage check: 1 visible (native 1) in Personal, live https://example.com: https://example.com
+[19:03:41.362] stage shows 0 page(s) in Personal, live blank
+[19:03:41.362] pill shows 
+[19:03:41.429] top bar hidden (pill 380 px)
+[19:03:41.536] stage check: 0 visible (native 0) in Personal, live blank: 
+[19:03:44.792] ask Claude
+[19:03:44.800] stage shows 1 page(s) in Personal, live https://claude.ai/new?q=why%20is%20the%20sky%20blue
+[19:03:44.800] pill shows https://claude.ai/new?q=why%20is%20the%20sky%20blue
+[19:03:44.852] top bar shown (pill 380 px)
+[19:03:44.906] stage check: 1 visible (native 1) in Personal, live https://claude.ai/new?q=why%20is%20the%20sky%20blue: https://claude.ai/new?q=why%20is%20the%20sky%20blue
+[19:03:45.020] pill shows https://claude.ai/login?from=logout&reauth=1&returnTo=%2Fnew%3Fq%3Dwhy%2520is%2520the%2520sky%2520blue
+[19:03:47.722] stage shows 1 page(s) in Personal, live https://example.com/
+[19:03:47.722] pill shows https://example.com/
+[19:03:47.783] stage check: 1 visible (native 1) in Personal, live https://example.com/: https://example.com/
+[19:03:54.225] stage shows 1 page(s) in Personal, live https://example.com/
+[19:03:54.250] stage check: 1 visible (native 1) in Personal, live https://example.com/: https://example.com/
+[19:03:55.025] pill editing
+[19:04:04.088] ask switch shown
+[19:04:06.701] top bar minimised (pill 150 px)
+[19:04:08.153] top bar full (pill 380 px)
+[19:04:08.881] stage shows 1 page(s) in Personal, live search://history
+[19:04:08.882] pill shows search://history
+[19:04:08.961] stage check: 1 visible (native 1) in Personal, live search://history: search://history
+[19:04:12.326] stage shows 1 page(s) in Personal, live search://downloads
+[19:04:12.326] pill shows search://downloads
+[19:04:12.380] stage check: 1 visible (native 1) in Personal, live search://downloads: search://downloads
+[19:04:15.763] stage shows 1 page(s) in Personal, live search://settings
+[19:04:15.764] pill shows search://settings
+[19:04:15.862] stage check: 1 visible (native 1) in Personal, live search://settings: search://settings
+[19:04:19.309] ask switch hidden
+[19:04:20.566] stage shows 0 page(s) in Personal, live blank
+[19:04:20.567] pill shows 
+[19:04:20.585] top bar hidden (pill 380 px)
+[19:04:20.649] stage check: 0 visible (native 0) in Personal, live blank: 
+[19:04:23.055] stage shows 1 page(s) in Personal, live search://settings
+[19:04:23.056] pill shows search://settings
+[19:04:23.102] top bar shown (pill 380 px)
+[19:04:23.150] stage check: 1 visible (native 1) in Personal, live search://settings: search://settings
+[19:04:28.166] ask switch shown
+[19:04:29.375] stage shows 0 page(s) in Personal, live blank
+[19:04:29.376] pill shows 
+[19:04:29.382] top bar hidden (pill 380 px)
+[19:04:29.410] stage check: 0 visible (native 0) in Personal, live blank: 
+[19:04:31.876] stage shows 1 page(s) in Personal, live search://settings
+[19:04:31.877] pill shows search://settings
+[19:04:31.910] top bar shown (pill 380 px)
+[19:04:31.958] stage check: 1 visible (native 1) in Personal, live search://settings: search://settings
+[19:04:42.539] ask switch shown
+[19:04:42.545] backdrop chosen: backdrop.gif as newtab-background.gif
+[19:04:42.624] backdrop shown: 12 frame(s), 480x300
+[19:04:42.945] stage shows 0 page(s) in Personal, live blank
+[19:04:42.945] pill shows 
+[19:04:42.953] top bar hidden (pill 380 px)
+[19:04:43.024] stage check: 0 visible (native 0) in Personal, live blank: 
+[19:04:45.596] stage shows 1 page(s) in Personal, live search://settings/appearance
+[19:04:45.596] pill shows search://settings/appearance
+[19:04:45.612] top bar shown (pill 380 px)
+[19:04:45.659] stage check: 1 visible (native 1) in Personal, live search://settings/appearance: search://settings/appearance
+[19:04:52.019] ask switch shown
+[19:04:52.022] backdrop removed
+[19:04:52.329] stage shows 0 page(s) in Personal, live blank
+[19:04:52.330] pill shows 
+[19:04:52.376] top bar hidden (pill 380 px)
+[19:04:52.409] stage check: 0 visible (native 0) in Personal, live blank: 
+[19:04:54.835] stage shows 1 page(s) in Personal, live search://settings/appearance
+[19:04:54.835] pill shows search://settings/appearance
+[19:04:54.869] top bar shown (pill 380 px)
+[19:04:54.911] stage check: 1 visible (native 1) in Personal, live search://settings/appearance: search://settings/appearance
+[19:04:56.947] stage shows 0 page(s) in Personal, live blank
+[19:04:56.948] pill shows 
+[19:04:56.954] top bar hidden (pill 380 px)
+[19:04:56.999] stage check: 0 visible (native 0) in Personal, live blank: 
+[19:04:57.885] stage shows 1 page(s) in Personal, live http://example.com
+[19:04:57.885] pill shows http://example.com
+[19:04:57.936] top bar shown (pill 380 px)
+[19:04:58.025] stage check: 1 visible (native 1) in Personal, live https://example.com/: https://example.com/
+[19:05:03.900] stage shows 0 page(s) in Personal, live blank
+[19:05:03.900] pill shows 
+[19:05:03.953] top bar hidden (pill 380 px)
+[19:05:04.001] stage check: 0 visible (native 0) in Personal, live blank: 
+[19:05:04.839] stage shows 1 page(s) in Personal, live http://httpforever.com
+[19:05:04.840] pill shows http://httpforever.com
+[19:05:04.946] top bar shown (pill 380 px)
+[19:05:05.022] stage check: 1 visible (native 1) in Personal, live http://httpforever.com: http://httpforever.com
+[19:05:19.857] stage shows 0 page(s) in Personal, live blank
+[19:05:19.858] pill shows 
+[19:05:19.885] top bar hidden (pill 380 px)
+[19:05:19.935] stage check: 0 visible (native 0) in Personal, live blank: 
+[19:05:20.920] stage shows 1 page(s) in Personal, live https://github.com/chamsco/Search/archive/refs/heads/main.zip
+[19:05:20.921] pill shows https://github.com/chamsco/Search/archive/refs/heads/main.zip
+[19:05:20.993] top bar shown (pill 380 px)
+[19:05:21.064] stage check: 1 visible (native 1) in Personal, live https://github.com/chamsco/Search/archive/refs/heads/main.zip: https://github.com/chamsco/Search/archive/refs/heads/main.zip
+[19:05:30.919] ask switch shown
+[19:05:30.925] stage shows 0 page(s) in Personal, live blank
+[19:05:30.925] pill shows 
+[19:05:30.926] ball still: animations are off
+[19:05:30.935] mode pill 28 tall in a field row of 28
+[19:05:30.977] stage check: 0 visible (native 0) in Personal, live blank: 
+[19:05:37.580] stage shows 1 page(s) in Personal, live https://example.org
+[19:05:37.581] pill shows https://example.org
+[19:05:37.640] stage check: 1 visible (native 1) in Personal, live https://example.org: https://example.org
+[19:05:43.110] ask switch shown
+[19:05:43.162] stage shows 1 page(s) in Personal, live https://example.org/
+[19:05:43.163] pill shows https://example.org/
+[19:05:43.166] ball still: animations are off
+[19:05:43.222] top bar shown (pill 380 px)
+[19:05:43.386] stage check: 1 visible (native 1) in Personal, live https://example.org/: https://example.org/
