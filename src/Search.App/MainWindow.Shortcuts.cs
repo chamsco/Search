@@ -79,6 +79,12 @@ public partial class MainWindow
             case "view.fullScreen": ToggleFullScreen(); break;
             case "view.screenshot": Shot_Click(this, new RoutedEventArgs()); break;
             case "view.style": OpenPage("search://settings/sites"); break;
+            case "view.onTop": ToggleOnTop(); break;
+            case "tabs.closeAbove": if (live is null || live.IsPin) return false; CloseBeside(live, above: true); break;
+            case "tabs.closeBelow": if (live is null || live.IsPin) return false; CloseBeside(live, above: false); break;
+            case "bookmarks.allTabs": BookmarkAllTabs(); break;
+            case "history.export": ExportHistory(); break;
+            case "spaces.lockNow": LockNow(); break;
 
             case "tabs.back": if (core?.CanGoBack == true) core.GoBack(); break;
             case "tabs.forward": if (core?.CanGoForward == true) core.GoForward(); break;
