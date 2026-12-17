@@ -280,7 +280,7 @@ public partial class MainWindow
         {
             type = "settings", engineSuggests = d.EngineSuggests, startFresh = d.StartFresh, bookmarksBar = d.BookmarksBar, httpsUpgrade = d.HttpsUpgrade,
             engine = d.Engine.ToString(), ask = d.Ask.ToString(), askOn = d.AskOn, customEngine = d.CustomEngine, look = d.Look.ToString(), downloadFolder = Shared.Prefs.EffectiveDownloadFolder,
-            spacesOn = d.SpacesOn, closeIdleDays = d.CloseIdleDays, littleLinks = d.LittleLinks, peek = d.Peek, splitView = d.SplitView, altSplit = d.AltSplit, peekClick = d.PeekClick, peekStays = d.PeekStays, pinsPeek = d.PinsPeek, layout = d.Layout.ToString(), pinsAsRows = d.PinsAsRows, currentProfile = profileId,
+            spacesOn = d.SpacesOn, closeIdleDays = d.CloseIdleDays, littleWindows = d.LittleWindows, stayInTray = d.StayInTray, littleCloseHours = d.LittleCloseHours, peek = d.Peek, splitView = d.SplitView, altSplit = d.AltSplit, peekClick = d.PeekClick, peekStays = d.PeekStays, pinsPeek = d.PinsPeek, layout = d.Layout.ToString(), pinsAsRows = d.PinsAsRows, currentProfile = profileId,
             blockTrackers = d.BlockTrackers, siteSearch = d.SiteSearch, siteStylesOn = d.SiteStylesOn, proxyMode = d.ProxyMode.ToString(), proxyServer = d.ProxyServer, proxyUser = d.ProxyUser, proxyHasPassword = ProxyVault.Has, askHello = d.AskHello, fillFromCard = d.FillFromCard,
             spaces = Shared.Book.Spaces.Select(sp => new { id = sp.Id, name = sp.Name, colour = sp.Colour, colour2 = sp.Colour2, strength = sp.Strength.ToString(), icon = sp.IconIndex, shares = sp.SharesSignIns, profile = sp.ProfileId, first = sp.IsFirst }),
             profiles = Shared.Book.Profiles.Select(pf => new { id = pf.Id, name = pf.Name, personal = pf.IsPersonal }),
@@ -305,7 +305,9 @@ public partial class MainWindow
                 case "spacesOn": d.SpacesOn = B(); break;
                 case "pinsAsRows": d.PinsAsRows = B(); break;
                 case "closeIdleDays": d.CloseIdleDays = value.ValueKind == JsonValueKind.Number ? Math.Max(0, value.GetInt32()) : 0; break;
-                case "littleLinks": d.LittleLinks = B(); break;
+                case "littleCloseHours": d.LittleCloseHours = value.ValueKind == JsonValueKind.Number ? Math.Max(0, value.GetInt32()) : 0; break;
+                case "littleWindows": d.LittleWindows = B(); break;
+                case "stayInTray": d.StayInTray = B(); break;
                 case "peek": d.Peek = B(); break;
                 case "splitView": d.SplitView = B(); break;
                 case "altSplit": d.AltSplit = B(); break;
@@ -386,13 +388,13 @@ public partial class MainWindow
     }
 
     /// <summary>The page's own scrollbar drawn as Zen's (ScrollbarScript), on every page from its first document on.</summary>
-    static async Task InstallScrollbars(CoreWebView2 core)
+    internal static async Task InstallScrollbars(CoreWebView2 core)
     {
         try { await core.AddScriptToExecuteOnDocumentCreatedAsync(ScrollbarScript.Source); }
         catch (Exception e) { App.Log(e); }
     }
 
-    void ApplyColorScheme(CoreWebView2 core)
+    internal static void ApplyColorScheme(CoreWebView2 core)
     {
         try
         {
@@ -738,7 +740,7 @@ public partial class MainWindow
     {
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         var target = File.Exists(url) ? new Uri(Path.GetFullPath(url)).AbsoluteUri : Omnibox.Resolve(url, engine, customEngine);
-        if (Shared.Prefs.Data.LittleLinks && target.StartsWith("http", StringComparison.OrdinalIgnoreCase)) { OpenLittle(target); return; }
+        if (Shared.Prefs.Data.LittleWindows && target.StartsWith("http", StringComparison.OrdinalIgnoreCase)) { Little.Open(target); return; }
         Activate();
         Open(target);
     }

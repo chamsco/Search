@@ -17,6 +17,9 @@ using MouseButton = FlaUI.Core.Input.MouseButton;
 var exe = Path.GetFullPath(args[0]);
 var outDir = Directory.CreateDirectory(args[1]).FullName;
 var data = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "search-ui-" + Guid.NewGuid().ToString("N")[..8])).FullName;
+// Search stays in the tray and opens outside links in little windows unless told otherwise; the steps that close and
+// open it again, or hand it links, want the old ways, and the little-window steps turn them on for themselves.
+File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"stayInTray\":false,\"littleWindows\":false,\"stayInTray\":false,\"littleWindows\":false}");
 var steps = new List<string>();
 var failures = 0;
 var shot = 0;
@@ -307,7 +310,7 @@ try
     try { app.Close(); } catch { }
     try { app.WaitWhileMainHandleIsMissing(TimeSpan.FromSeconds(1)); } catch { }
     Thread.Sleep(2500);
-    File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"spacesOn\":true}");
+    File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"stayInTray\":false,\"littleWindows\":false,\"spacesOn\":true}");
     var workId = Guid.NewGuid();
     File.WriteAllText(Path.Combine(data, "spaces.json"),
         "[{\"id\":\"00000000-0000-0000-0000-000000000001\",\"name\":\"Personal\"},{\"id\":\"" + workId + "\",\"name\":\"Work\",\"colour\":1,\"icon\":0,\"sharesSignIns\":false}]");
@@ -517,7 +520,7 @@ try
     File.WriteAllText(Path.Combine(data, "profiles.json"), "[{\"id\":\"00000000-0000-0000-0000-0000000000a1\",\"name\":\"Personal\"},{\"id\":\"" + other + "\",\"name\":\"Studio\"}]");
     var spacesNow = DataText("spaces.json").TrimEnd(']') + ",{\"id\":\"" + Guid.NewGuid() + "\",\"name\":\"Personal\",\"profile\":\"" + other + "\"}]";
     File.WriteAllText(Path.Combine(data, "spaces.json"), spacesNow);
-    File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"spacesOn\":true,\"layout\":1,\"pinsAsRows\":true}");
+    File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"stayInTray\":false,\"littleWindows\":false,\"spacesOn\":true,\"layout\":1,\"pinsAsRows\":true}");
     showUpdate = "1";
     app = Launch();
     window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
@@ -592,7 +595,7 @@ try
     }
     Quit();
     data = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "search-ui-w4-" + Guid.NewGuid().ToString("N")[..8])).FullName;
-    File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"closeIdleDays\":1,\"altSplit\":true,\"littleLinks\":true}");
+    File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"stayInTray\":false,\"littleWindows\":false,\"closeIdleDays\":1,\"altSplit\":true,\"littleWindows\":true}");
     File.WriteAllText(Path.Combine(data, "session.json"),
         "{\"tabs\":[{\"url\":\"https://example.net/\",\"title\":\"Old page\",\"lastSeen\":\"2020-01-01T00:00:00Z\"},{\"url\":\"https://example.org/\",\"title\":\"Example Domain\"}],\"active\":1,\"splits\":[]}");
     app = Launch();
@@ -748,8 +751,57 @@ try
     var little = Process.Start(new ProcessStartInfo(exe, "https://example.com/?little") { UseShellExecute = false, Environment = { ["SEARCH_DATA"] = data, ["SEARCH_NO_UPDATES"] = "1" } })!;
     little.WaitForExit(8000);
     Thread.Sleep(6000);
-    Step("A link from another app, with Little windows on: it opens in a small window, not a tab", little.HasExited && Shows("Open in Search") && !SessionText().Contains("?little"), $"small window with Open in Search: {Shows("Open in Search")} · " + Shot("little-window"));
-    try { automation.GetDesktop().FindFirstDescendant(cf => cf.ByName("\u2715"))?.AsButton().Invoke(); } catch { }
+    AutomationElement[] LittleWins() { try { var t = Task.Run(() => automation.GetDesktop().FindAllChildren(cf => cf.ByAutomationId("LittleWindow"))); return t.Wait(TimeSpan.FromSeconds(15)) ? t.Result : []; } catch { return []; } }
+    AutomationElement? InLittle(AutomationElement? w, string id) { try { return w?.FindFirstDescendant(cf => cf.ByAutomationId(id)); } catch { return null; } }
+    string PillText(AutomationElement? w) { try { return InLittle(w, "LittleAddress")?.Patterns.Value.PatternOrDefault?.Value.ValueOrDefault ?? ""; } catch { return ""; } }
+    var lw0 = LittleWins().FirstOrDefault();
+    Step("A link from another app, with Little windows on: it opens in a little window, not a tab", little.HasExited && lw0 is not null && InLittle(lw0, "LittleOpenIn") is not null && !SessionText().Contains("?little"), $"little window: {lw0 is not null}, pill: {PillText(lw0)} · " + Shot("little-window"));
+    try { InLittle(lw0, "LittleClose")?.AsButton().Invoke(); } catch { }
+    Thread.Sleep(1500);
+    try { window.Focus(); } catch { }
+    Thread.Sleep(500);
+
+    // ---- Little Arc: a little window from anywhere, its bar, and Open in moving the page as it is ----
+    Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.ALT, VirtualKeyShort.KEY_L);
+    Thread.Sleep(3000);
+    var lw = LittleWins().FirstOrDefault();
+    var addrBox = InLittle(lw, "LittleAddress");
+    var waiting = false; try { waiting = addrBox?.Properties.HasKeyboardFocus.ValueOrDefault ?? false; } catch { }
+    var barParts = new[] { "LittleBack", "LittleAddress", "LittleOpenIn", "LittleClose" }.Count(id => InLittle(lw, id) is not null);
+    Step("Ctrl+Alt+L: a little window opens on its own with the address field waiting; its bar has back, the address pill, Open in and close", lw is not null && waiting && barParts == 4,
+        $"little window: {lw is not null}, field has the keys: {waiting}, bar parts: {barParts}/4, heard from anywhere: {Trace6().Contains("little: key from anywhere")} · " + Shot("little-key"));
+    Keyboard.Type("example.com/?little-one");
+    Keyboard.Press(VirtualKeyShort.RETURN);
+    Thread.Sleep(5000);
+    var pillOne = PillText(lw);
+    Step("Type example.com/?little-one, Enter: the page loads in the little window, the pill shows its site", pillOne.Contains("example.com") && DataText("history.json").Contains("little-one"), $"pill: {pillOne}, in History: {DataText("history.json").Contains("little-one")} · " + Shot("little-typed"));
+    Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_L);
+    Keyboard.Type("example.com/?little-two");
+    Keyboard.Press(VirtualKeyShort.RETURN);
+    Thread.Sleep(5000);
+    try { InLittle(lw, "LittleBack")?.AsButton().Invoke(); } catch { }
+    Thread.Sleep(3000);
+    Step("Go to another page, then the back button: the first page again", Trace6().Contains("little: page started") && Await(() => DataText("history.json").Contains("little-two")), $"pill: {PillText(lw)} · " + Shot("little-back"));
+    try { InLittle(lw, "LittleOpenIn")?.AsButton().Invoke(); } catch { }
+    var movedIn = Await(() => Trace6().Contains("little: moved into"), 12000);
+    var saved1 = Await(() => SessionText().Contains("little-one"), 8000);
+    var tr = Trace6();
+    var loadsLine = tr.Split('\n').LastOrDefault(l => l.Contains("little: moved into")) ?? "";
+    Step("Open in: the little window closes and its page joins the row still running (nothing loaded again)", movedIn && loadsLine.Contains(" 0 loads since") && LittleWins().Length == 0 && saved1,
+        $"{loadsLine.Trim()} · little windows left: {LittleWins().Length}, tab saved: {saved1} · " + Shot("little-moved-in"));
+    for (var z = 0; z < 4; z++) Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.SUBTRACT);
+    Thread.Sleep(1500);
+    var linkL = OnScreenLink();
+    if (linkL is not null)
+    {
+        Keyboard.Press(VirtualKeyShort.ALT); Keyboard.Press(VirtualKeyShort.SHIFT);
+        Mouse.Click(CentreOf(linkL));
+        Keyboard.Release(VirtualKeyShort.SHIFT); Keyboard.Release(VirtualKeyShort.ALT);
+    }
+    Thread.Sleep(6000);
+    var lwLink = LittleWins().FirstOrDefault();
+    Step("Alt+Shift+click a link: it opens in a little window, the page behind stays", linkL is not null && lwLink is not null, $"link found: {linkL is not null}, little window: {lwLink is not null}, pill: {PillText(lwLink)} · " + Shot("little-link-click"));
+    foreach (var w in LittleWins()) try { InLittle(w, "LittleClose")?.AsButton().Invoke(); } catch { }
     Thread.Sleep(1500);
     try { window.Focus(); } catch { }
     Thread.Sleep(500);
@@ -784,7 +836,7 @@ try
     Quit();
     data = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "search-ui-w5-" + Guid.NewGuid().ToString("N")[..8])).FullName;
     var work5 = Guid.NewGuid();
-    File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"pinsAsRows\":true,\"spacesOn\":true}");
+    File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"stayInTray\":false,\"littleWindows\":false,\"pinsAsRows\":true,\"spacesOn\":true}");
     File.WriteAllText(Path.Combine(data, "spaces.json"),
         "[{\"id\":\"00000000-0000-0000-0000-000000000001\",\"name\":\"Personal\"},{\"id\":\"" + work5 + "\",\"name\":\"Work\",\"colour\":1,\"icon\":0,\"sharesSignIns\":false}]");
     File.WriteAllText(Path.Combine(data, "session.json"),
@@ -1148,7 +1200,7 @@ try
 
     Quit();
     data = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "search-ui-w6-" + Guid.NewGuid().ToString("N")[..8])).FullName;
-    File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"httpsUpgrade\":false,\"blockTrackers\":true,\"siteStylesOn\":true}");
+    File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"stayInTray\":false,\"littleWindows\":false,\"httpsUpgrade\":false,\"blockTrackers\":true,\"siteStylesOn\":true}");
     File.WriteAllText(Path.Combine(data, "styles.json"), "{\"hosts\":{\"localhost\":\"body{background:rgb(1,2,3)!important}\"}}");
     File.WriteAllText(Path.Combine(data, "session.json"), "{\"tabs\":[{\"url\":\"" + origin6 + "/\",\"title\":\"Wave six\"}],\"active\":0}");
     app = Launch();
@@ -1296,7 +1348,7 @@ try
     // Live folders
     Quit();
     data = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "search-ui-w6-live-" + Guid.NewGuid().ToString("N")[..8])).FullName;
-    File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"httpsUpgrade\":false,\"pinsAsRows\":true}");
+    File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"stayInTray\":false,\"littleWindows\":false,\"httpsUpgrade\":false,\"pinsAsRows\":true}");
     File.WriteAllText(Path.Combine(data, "session.json"), "{\"tabs\":[{\"url\":\"" + origin6 + "/\",\"title\":\"Wave six\"}],\"active\":0,\"folders\":[{\"id\":\"6f1b2c3d-0000-4000-8000-000000000001\",\"name\":\"Seeded live\",\"feed\":\"" + origin6 + "/feed.xml\"}]}");
     app = Launch();
     window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
@@ -1315,7 +1367,7 @@ try
     // Passwords
     Quit();
     data = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "search-ui-w7-" + Guid.NewGuid().ToString("N")[..8])).FullName;
-    File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"httpsUpgrade\":false,\"fillFromCard\":true}");
+    File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"stayInTray\":false,\"littleWindows\":false,\"httpsUpgrade\":false,\"fillFromCard\":true}");
     File.WriteAllText(Path.Combine(data, "mecard.json"), "{\"given\":\"Ana\",\"family\":\"Diaz\",\"organization\":\"Acme\",\"emails\":[\"ana@example.com\"],\"phones\":[\"+33 6 12 34 56 78\"],\"addresses\":[{\"street\":\"1 Rue Haute\",\"city\":\"Lyon\",\"postal\":\"69001\",\"country\":\"FR\"}]}");
     File.WriteAllText(Path.Combine(data, "session.json"), "{\"tabs\":[{\"url\":\"" + origin6 + "/login\",\"title\":\"\"}],\"active\":0}");
     app = Launch();
@@ -1435,7 +1487,7 @@ try
         File.WriteAllBytes(Path.Combine(zenProfile, "zen-sessions.jsonlz4"), packed.ToArray());
     }
     data = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "search-ui-w7i-" + Guid.NewGuid().ToString("N")[..8])).FullName;
-    File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"httpsUpgrade\":false}");
+    File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"stayInTray\":false,\"littleWindows\":false,\"httpsUpgrade\":false}");
     app = Launch();
     window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
     window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Maximized);
@@ -1483,7 +1535,7 @@ try
         syncSpace = spaceId;
     }
     data = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "search-ui-sync-d-" + Guid.NewGuid().ToString("N")[..8])).FullName;
-    File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"httpsUpgrade\":false,\"spacesOn\":true}");
+    File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"stayInTray\":false,\"littleWindows\":false,\"httpsUpgrade\":false,\"spacesOn\":true}");
     File.WriteAllText(Path.Combine(data, "sync.json"), System.Text.Json.JsonSerializer.Serialize(new { on = true, folder = syncShared }));
     app = Launch();
     window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
@@ -1539,7 +1591,7 @@ try
     // The column: address pill, page actions, hide, edge, foot
     Quit();
     data = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "search-ui-side-" + Guid.NewGuid().ToString("N")[..8])).FullName;
-    File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"httpsUpgrade\":false}");
+    File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"stayInTray\":false,\"littleWindows\":false,\"httpsUpgrade\":false}");
     File.WriteAllText(Path.Combine(data, "session.json"), "{\"tabs\":[{\"url\":\"" + origin6 + "/login\",\"title\":\"\"}],\"active\":0}");
     showUpdate = origin6 + "/update.exe";
     app = Launch();
@@ -1679,7 +1731,7 @@ try
     // Extensions
     Quit();
     data = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "search-ui-ext-" + Guid.NewGuid().ToString("N")[..8])).FullName;
-    File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"httpsUpgrade\":false}");
+    File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"stayInTray\":false,\"littleWindows\":false,\"httpsUpgrade\":false}");
     File.WriteAllText(Path.Combine(data, "session.json"), "{\"tabs\":[{\"url\":\"" + origin6 + "/login\",\"title\":\"\"}],\"active\":0}");
     var extDir = Directory.CreateDirectory(Path.Combine(data, "Extensions", "seeded0001")).FullName;
     File.WriteAllText(Path.Combine(extDir, "manifest.json"), "{\"manifest_version\":3,\"name\":\"Test Ext\",\"version\":\"1.0\",\"description\":\"Marks pages\",\"action\":{\"default_popup\":\"popup.html\"},\"content_scripts\":[{\"matches\":[\"http://localhost/*\"],\"js\":[\"c.js\"],\"run_at\":\"document_idle\"}]}");
@@ -1757,7 +1809,7 @@ try
         }
     });
     data = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "search-ui-w6p-" + Guid.NewGuid().ToString("N")[..8])).FullName;
-    File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"httpsUpgrade\":false,\"proxyMode\":2,\"proxyServer\":\"127.0.0.1:" + proxyPort + "\"}");
+    File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"stayInTray\":false,\"littleWindows\":false,\"httpsUpgrade\":false,\"proxyMode\":2,\"proxyServer\":\"127.0.0.1:" + proxyPort + "\"}");
     File.WriteAllText(Path.Combine(data, "session.json"), "{\"tabs\":[{\"url\":\"http://proxy-probe.test/\",\"title\":\"\"}],\"active\":0}");
     app = Launch();
     window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
@@ -1803,7 +1855,7 @@ try
         }
     });
     data = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "search-ui-w6a-" + Guid.NewGuid().ToString("N")[..8])).FullName;
-    File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"httpsUpgrade\":false,\"proxyMode\":2,\"proxyServer\":\"127.0.0.1:" + authPort + "\"}");
+    File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"stayInTray\":false,\"littleWindows\":false,\"httpsUpgrade\":false,\"proxyMode\":2,\"proxyServer\":\"127.0.0.1:" + authPort + "\"}");
     app = Launch();
     window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
     window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Maximized);
@@ -1868,7 +1920,7 @@ try
     catch (Exception e) { tlsOut.AppendLine("could not start openssl: " + e.Message); }
     Thread.Sleep(1500);
     data = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "search-ui-w6c-" + Guid.NewGuid().ToString("N")[..8])).FullName;
-    File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"httpsUpgrade\":false}");
+    File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"stayInTray\":false,\"littleWindows\":false,\"httpsUpgrade\":false}");
     File.WriteAllText(Path.Combine(data, "session.json"), "{\"tabs\":[{\"url\":\"https://localhost:" + tlsPort + "/\",\"title\":\"\"}],\"active\":0}");
     app = Launch();
     window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
@@ -1883,6 +1935,55 @@ try
     Step("A site that asks for a certificate: a card lists yours, Continue sends it, and the site sees it", certAsked && (sent || shownOnPage), $"card: {certAsked}, server saw the certificate: {sent}, page shows it: {shownOnPage} · {certShot} · " + Shot("client-certificate-sent"));
     try { tls?.Kill(true); } catch { }
     try { using var my = new System.Security.Cryptography.X509Certificates.X509Store(System.Security.Cryptography.X509Certificates.StoreName.My, System.Security.Cryptography.X509Certificates.StoreLocation.CurrentUser); my.Open(System.Security.Cryptography.X509Certificates.OpenFlags.ReadWrite); my.Remove(cliPfx); } catch { }
+
+    // ---- Search in the tray: started by a link it shows only a little window, outlives its windows, closes idle little windows ----
+    Quit();
+    data = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "search-ui-tray-" + Guid.NewGuid().ToString("N")[..8])).FullName;
+    File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"httpsUpgrade\":false}"); // the defaults: tray and little windows on
+    ProcessStartInfo TrayStart(string? arg)
+    {
+        var psi = new ProcessStartInfo(exe) { UseShellExecute = false };
+        if (arg is not null) psi.ArgumentList.Add(arg);
+        psi.Environment["SEARCH_DATA"] = data; psi.Environment["SEARCH_NO_UPDATES"] = "1"; psi.Environment["SEARCH_TEST_LITTLE_SWEEP"] = "10";
+        return psi;
+    }
+    var trayProc = Process.Start(TrayStart("https://example.com/?cold-start"))!;
+    var coldLittle = Await(() => LittleWins().Length == 1, 20000);
+    Thread.Sleep(4000);
+    var mainsCold = automation.GetDesktop().FindAllChildren(cf => cf.ByProcessId(trayProc.Id)).Count(w => w.AutomationId != "LittleWindow" && !string.IsNullOrEmpty(w.Name) && w.ControlType == FlaUI.Core.Definitions.ControlType.Window);
+    Step("Search not running, a link from another app: only a little window opens (no browser window), and the tray icon is there", coldLittle && mainsCold == 0 && Trace6().Contains("tray: icon shown"),
+        $"little windows: {LittleWins().Length}, other windows: {mainsCold}, pill: {PillText(LittleWins().FirstOrDefault())}, tray: {Trace6().Contains("tray: icon shown")} · " + Shot("tray-cold-link"));
+    try { InLittle(LittleWins().FirstOrDefault(), "LittleOpenIn")?.AsButton().Invoke(); } catch { }
+    var coldMoved = Await(() => Trace6().Contains("little: moved into"), 25000);
+    Thread.Sleep(3000);
+    var trayApp = Application.Attach(trayProc.Id);
+    var trayWin = trayApp.GetAllTopLevelWindows(automation).FirstOrDefault(w => w.AutomationId != "LittleWindow" && !string.IsNullOrEmpty(w.Title));
+    var coldLine = Trace6().Split('\n').LastOrDefault(l => l.Contains("little: moved into")) ?? "";
+    Step("Open in, with no window open: a window opens and takes the page still running", coldMoved && trayWin is not null && coldLine.Contains(" 0 loads since"), $"{coldLine.Trim()}, window: {trayWin?.Title} · " + Shot("tray-cold-moved-in"));
+    try { trayWin?.Focus(); } catch { }
+    Thread.Sleep(500);
+    Keyboard.TypeSimultaneously(VirtualKeyShort.ALT, VirtualKeyShort.F4);
+    Thread.Sleep(4000);
+    var stillThere = !trayProc.HasExited;
+    var windowsLeft = stillThere ? trayApp.GetAllTopLevelWindows(automation).Count(w => !string.IsNullOrEmpty(w.Title)) : 0;
+    Step("Close the last window: Search keeps running in the tray", stillThere && windowsLeft == 0 && Await(() => SessionText().Contains("cold-start"), 3000), $"running: {stillThere}, windows: {windowsLeft}, tab kept for next time: {SessionText().Contains("cold-start")} · " + Shot("tray-no-windows"));
+    Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.ALT, VirtualKeyShort.KEY_L);
+    var fromTray = Await(() => LittleWins().Length == 1, 10000);
+    Thread.Sleep(1500);
+    Keyboard.Type("example.org/?from-tray");
+    Keyboard.Press(VirtualKeyShort.RETURN);
+    Thread.Sleep(5000);
+    Step("Ctrl+Alt+L with no window open: a little window opens at once and loads what is typed", fromTray && PillText(LittleWins().FirstOrDefault()).Contains("example.org"), $"little window: {fromTray}, pill: {PillText(LittleWins().FirstOrDefault())} · " + Shot("tray-key"));
+    var linkedTray = Process.Start(TrayStart("https://example.net/?while-in-tray"))!;
+    linkedTray.WaitForExit(8000);
+    var twoLittle = Await(() => LittleWins().Length == 2, 10000);
+    Thread.Sleep(2000);
+    Step("A link from another app while Search is in the tray: a second little window, a step in from the first", twoLittle && linkedTray.HasExited, $"little windows: {LittleWins().Length}, second copy gone: {linkedTray.HasExited} · " + Shot("tray-link"));
+    // Left alone (10 seconds in this run, hours normally): the one not in front closes itself; its page is in History.
+    var swept = Await(() => Trace6().Contains("little: left alone, closed"), 45000);
+    Thread.Sleep(1500);
+    Step("A little window left alone past Settings' time closes itself; its page stays in History", swept && LittleWins().Length <= 1 && DataText("history.json").Contains("from-tray"), $"closed: {swept}, little windows now: {LittleWins().Length}, in History: {DataText("history.json").Contains("from-tray")} · " + Shot("tray-swept"));
+    try { trayProc.Kill(true); } catch { }
     server.Stop();
 }
 catch (Exception e)
