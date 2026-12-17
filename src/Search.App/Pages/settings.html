@@ -49,6 +49,7 @@ table { border-collapse: collapse; width: 100%; } td { padding: 7px 12px; border
 </section>
 <section id="appearance"><h1>Appearance</h1><p class="sub">Light, dark, or whatever Windows is doing.</p>
   <div class="group"><div class="line"><div class="label">Look</div><div class="seg" id="look"><button data-v="Light">Light</button><button data-v="Dark">Dark</button><button data-v="System">System</button></div></div>
+  <div class="line"><div class="label">New tab background<small class="path" id="bgName">None</small></div><div><button id="chooseBackground">Choose…</button> <button id="clearBackground" style="display:none">Remove</button></div></div>
   <div class="line"><div class="label">Show the bookmarks bar<small>Ctrl+Alt+B toggles it too</small></div><div class="switch" id="bookmarksBar"></div></div></div>
 </section>
 <section id="tabs"><h1>Tabs</h1><p class="sub">How the tabs are laid out, and how many rows of them you keep.</p>
@@ -181,6 +182,8 @@ let customTimer; document.getElementById('custom').oninput = e => { clearTimeout
 document.querySelectorAll('#look button').forEach(b => b.onclick = () => { set('look', b.dataset.v); mark(b.dataset.v); });
 function mark(v) { document.querySelectorAll('#look button').forEach(x => x.classList.toggle('on', x.dataset.v === v)); }
 document.getElementById('chooseFolder').onclick = () => host.send('settings.chooseFolder');
+document.getElementById('chooseBackground').onclick = () => host.send('settings.chooseBackground');
+document.getElementById('clearBackground').onclick = () => host.send('settings.clearBackground');
 document.getElementById('defaultBrowser').onclick = () => host.send('settings.defaultBrowser');
 document.getElementById('openData').onclick = () => host.send('settings.openData');
 document.getElementById('check').onclick = () => { document.getElementById('updateText').textContent = 'Checking…'; host.send('settings.checkUpdates'); };
@@ -244,6 +247,7 @@ host.on('settings', m => {
   document.getElementById('askLine').style.display = m.askOn ? '' : 'none';
   document.getElementById('engine').value = m.engine; document.getElementById('custom').value = m.customEngine || '';
   document.getElementById('customLine').style.display = m.engine === 'Custom' ? '' : 'none';
+  document.getElementById('bgName').textContent = m.newTabBackground || 'None'; document.getElementById('clearBackground').style.display = m.newTabBackground ? '' : 'none';
   document.getElementById('dlpath').textContent = m.downloadFolder; mark(m.look);
   document.getElementById('aboutLine').textContent = `Search for Windows ${m.version} · Chromium ${m.engineVersion}`;
   document.getElementById('dataPath').textContent = m.dataFolder; if (m.updateText) document.getElementById('updateText').textContent = m.updateText;
