@@ -21,6 +21,7 @@ public partial class MainWindow
     bool pillEditing;
 
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     static readonly IntPtr NotTopmost = new(-2);
     const uint NoSize = 0x1, NoMove = 0x2, NoActivate = 0x10;
 
@@ -209,8 +210,9 @@ public partial class MainWindow
         FillPill();
         PaintBar();
         SendBarState();
-        // The field took the keyboard by bringing the bar's own window forward; give it back to ours.
-        if (!IsActive) Activate();
+        // The field took the keyboard by bringing the bar's own window forward; give it back to ours, but only if the bar
+        // still has it: when editing ended because you went to another app, that app keeps it.
+        if (!IsActive && TopBarPopup.Child is { } child && PresentationSource.FromVisual(child) is HwndSource src && GetForegroundWindow() == src.Handle) Activate();
     }
 
     void PillField_LostFocus(object sender, KeyboardFocusChangedEventArgs e)
