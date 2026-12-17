@@ -114,7 +114,7 @@ public partial class MainWindow
     /// <summary>The column's pins, tabs and foot under the Library: gone while it is open, back (softly) once it has gone.</summary>
     void FadeColumnBody(bool show, bool soft = false)
     {
-        foreach (UIElement el in new UIElement[] { PinGrid, TabScroll, SideFoot })
+        foreach (UIElement el in new UIElement[] { PinGrid, TabArea, SideFoot })
         {
             el.BeginAnimation(OpacityProperty, null);
             if (!Moves || (show && !soft)) { el.Opacity = show ? 1 : 0; continue; }

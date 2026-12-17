@@ -49,6 +49,7 @@ public partial class MainWindow : Window
         profileId = profile ?? Spaces.PersonalId;
         InitializeComponent();
         TopScroll.ScrollChanged += (_, _) => KeepPlusInReach();
+        InitJumpPill();
         PreviewDragOver += (_, e) =>
         {
             var at = e.GetPosition(this);
@@ -84,6 +85,7 @@ public partial class MainWindow : Window
         PreviewMouseDown += Window_PreviewMouseDown;
         Stage.SizeChanged += (_, _) => RoundLiveView();
         InitLittle();
+        InitBackdrop();
         LocationChanged += (_, _) => InlinePopup.IsOpen = false;
         Deactivated += (_, _) => InlinePopup.IsOpen = false;
     }
@@ -188,6 +190,7 @@ public partial class MainWindow : Window
         t.LastSeen = DateTime.UtcNow;
         PeekFollows();
         ShowLive();
+        JumpFollowLive();
         SaveSoon();
     }
 

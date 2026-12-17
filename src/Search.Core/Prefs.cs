@@ -31,6 +31,10 @@ public sealed class PrefsData
     /// <summary>Settings › General › Suggestions from your search engine.</summary>
     public bool EngineSuggests { get; set; } = true;
     public LookChoice Look { get; set; } = LookChoice.System;
+    /// <summary>Settings › Appearance › New tab background: a copy of the picture (or GIF) in the data folder, by file name. Empty: none.</summary>
+    public string NewTabBackground { get; set; } = "";
+    /// <summary>The picture's own name when it was chosen, shown in Settings.</summary>
+    public string NewTabBackgroundName { get; set; } = "";
     public bool BookmarksBar { get; set; }
     /// <summary>Settings › Privacy › Upgrade http:// pages to HTTPS where the site has it.</summary>
     public bool HttpsUpgrade { get; set; } = true;

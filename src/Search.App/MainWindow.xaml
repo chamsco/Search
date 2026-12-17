@@ -633,7 +633,9 @@
           <Button Style="{StaticResource Door}" x:Name="FootSettingsDoor" AutomationProperties.AutomationId="FootSettings" AutomationProperties.Name="Settings" Content="&#xE713;" ToolTip="Settings (Ctrl+,)" Margin="0" Click="FootSettings_Click" />
         </StackPanel>
       </Grid>
-      <ScrollViewer x:Name="TabScroll" DockPanel.Dock="Top" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Padding="10,0,10,10">
+      <!-- The tabs, and over them the way back to the tab you are on once you have scrolled it out of sight (Zen's "scroll to tab" pill). -->
+      <Grid x:Name="TabArea" DockPanel.Dock="Top">
+      <ScrollViewer x:Name="TabScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Padding="10,0,10,10">
         <StackPanel>
           <ItemsControl x:Name="TabList" ItemTemplate="{StaticResource TabRow}" AllowDrop="True" />
           <!-- New tab: the faintest ink, a plus and its name. -->
@@ -655,6 +657,32 @@
           </Border>
         </StackPanel>
       </ScrollViewer>
+      <Button x:Name="JumpPill" AutomationProperties.AutomationId="JumpToTab" AutomationProperties.Name="Scroll to the selected tab" ToolTip="Scroll to the selected tab"
+              HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,8" Visibility="Collapsed" Focusable="False" Cursor="Hand"
+              Click="JumpPill_Click" MouseEnter="JumpPill_Enter" MouseLeave="JumpPill_Leave" RenderTransformOrigin="0.5,1">
+        <Button.RenderTransform>
+          <TransformGroup><ScaleTransform x:Name="JumpScale" /><TranslateTransform x:Name="JumpSlide" /></TransformGroup>
+        </Button.RenderTransform>
+        <Button.Template>
+          <ControlTemplate TargetType="Button">
+            <Grid>
+              <Border CornerRadius="14" Background="{DynamicResource Ground}" Margin="0">
+                <Border.Effect><DropShadowEffect Color="Black" Opacity="0.16" BlurRadius="10" ShadowDepth="1.5" Direction="270" /></Border.Effect>
+              </Border>
+              <Border CornerRadius="14" Background="{DynamicResource Ground}" BorderBrush="{DynamicResource Hairline}" BorderThickness="0.5" Padding="8,6">
+                <ContentPresenter />
+              </Border>
+            </Grid>
+          </ControlTemplate>
+        </Button.Template>
+        <StackPanel Orientation="Horizontal">
+          <ContentPresenter x:Name="JumpMark" ContentTemplate="{StaticResource Mark}" VerticalAlignment="Center" />
+          <TextBlock x:Name="JumpLabel" Text="Scroll to tab" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource Ink}" VerticalAlignment="Center"
+                     Width="0" Opacity="0" Margin="0" TextTrimming="None" ClipToBounds="True" />
+          <TextBlock x:Name="JumpArrow" Text="&#xE70D;" FontFamily="{StaticResource Glyphs}" FontSize="10" Foreground="{DynamicResource Ink}" VerticalAlignment="Center" Margin="6,0,0,0" />
+        </StackPanel>
+      </Button>
+      </Grid>
     </DockPanel>
 
     <!-- The Library: the column widened, a rail of sections down its left, the section beside it. -->
@@ -700,8 +728,11 @@
 
         <!-- An empty tab: the field alone in the middle of the page (Omnibox.swift). -->
         <Grid x:Name="Blank" Background="{DynamicResource Ground}" Visibility="Collapsed">
+          <!-- Settings › Appearance › New tab background: a picture or a GIF, filling the card. -->
+          <Image x:Name="Backdrop" Stretch="UniformToFill" Visibility="Collapsed" IsHitTestVisible="False"
+                 AutomationProperties.AutomationId="NewTabBackground" SizeChanged="Backdrop_SizeChanged" RenderOptions.BitmapScalingMode="HighQuality" />
           <Grid HorizontalAlignment="Stretch" VerticalAlignment="Center" MaxWidth="560" Margin="24,0">
-            <local:DotBall x:Name="Ball" Width="112" Height="112" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,-164,0,0" />
+            <local:RippleOrb x:Name="Ball" AutomationProperties.AutomationId="RippleOrb" Width="112" Height="112" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,-164,0,0" />
             <Border x:Name="FieldSheet" Style="{StaticResource Sheet}" Padding="22,11,11,11" VerticalAlignment="Top">
               <Border.Effect>
                 <DropShadowEffect Color="Black" Opacity="0.06" BlurRadius="24" ShadowDepth="8" Direction="270" />

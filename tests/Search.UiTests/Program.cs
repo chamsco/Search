@@ -51,6 +51,8 @@ Application Launch()
     psi.Environment["SEARCH_NO_UPDATES"] = "1";
     psi.Environment["SEARCH_SNAP"] = "1";
     psi.Environment["SEARCH_TEST_TRUST_LOCALHOST"] = "1";
+    // The runner has Windows' animations off, which holds a GIF still; this lets the background step see it play.
+    psi.Environment["SEARCH_TEST_PLAY_GIFS"] = "1";
     if (showUpdate is not null) psi.Environment["SEARCH_TEST_SHOW_UPDATE"] = showUpdate;
     if (importLocal is not null) psi.Environment["SEARCH_IMPORT_LOCALAPPDATA"] = importLocal;
     if (importRoaming is not null) psi.Environment["SEARCH_IMPORT_APPDATA"] = importRoaming;
@@ -97,7 +99,7 @@ try
             if (Math.Abs(p1.R - p2.R) > 24) changed++;
         }
         var mic = window.FindFirstDescendant(cf => cf.ByAutomationId("Dictate")) is not null;
-        Step("Empty tab shows the centred address field with a ball of dots turning above it and a microphone in the field", mic && dark > 60 && (changed > 8 || Trace6().Contains("ball still")), $"mic {mic}, still {Trace6().Contains("ball still")}, dots drawn {dark}, pixels that moved {changed} · " + Shot("new-tab"));
+        Step("Empty tab shows the centred address field with the Ripple orb (thinking: creases chasing over a ball of dots) above it and a microphone in the field", mic && dark > 60 && (changed > 8 || Trace6().Contains("ball still")), $"mic {mic}, still {Trace6().Contains("ball still")}, dots drawn {dark}, pixels that moved {changed} · " + Shot("new-tab"));
     }
 
     Keyboard.Type("you");
@@ -249,6 +251,71 @@ try
         Thread.Sleep(1200);
         Step("Settings › General › Ask with AI off hides the empty tab's Search / Ask switch; on brings it back", flipped && hiddenTraced && askGone && askBack && returned,
             $"switch found {flipped}, hidden traced {hiddenTraced}, gone {askGone}, back on {askBack}, returned {returned} · {offShot} · {blankShot} · {onShot}");
+    }
+
+    {
+        // Settings › Appearance › New tab background: choose a GIF through the file dialog; the empty tab plays it behind the orb; Remove takes it away.
+        var gif = Path.Combine(AppContext.BaseDirectory, "Fixtures", "backdrop.gif");
+        Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.OEM_COMMA);
+        Thread.Sleep(2000);
+        AutomationElement? Find(string name, bool contains = false) =>
+            window.FindAllDescendants(cf => contains ? cf.ByName(name, FlaUI.Core.Definitions.PropertyConditionFlags.MatchSubstring) : cf.ByName(name))
+                .Where(e => !e.IsOffscreen).OrderBy(e => e.BoundingRectangle.Left).FirstOrDefault();
+        var nav = Find("Appearance", contains: true);
+        if (nav is not null) { Mouse.Click(CentreOf(nav)); Thread.Sleep(1200); }
+        var choose = Find("Choose…");
+        if (choose is not null) Mouse.Click(CentreOf(choose));
+        // The file dialog: its name box has the keys. Type the GIF's path and open it.
+        var dialogUp = Await(() => automation.GetDesktop().FindFirstDescendant(cf => cf.ByName("New tab background")) is not null, 8000);
+        Thread.Sleep(1200);
+        Keyboard.Type(gif);
+        Thread.Sleep(500);
+        Keyboard.Press(VirtualKeyShort.RETURN);
+        Keyboard.Release(VirtualKeyShort.RETURN);
+        var chosen = Await(() => Trace6().Contains("backdrop chosen: backdrop.gif"), 8000);
+        var named = Await(() => Find("backdrop.gif") is not null, 4000);
+        var bgSettingsShot = Shot("settings-new-tab-background");
+        Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_T);
+        var bgShown = Await(() => Trace6().Contains("backdrop shown: 12 frame(s)"), 10000);
+        Thread.Sleep(1200);
+        var bg = window.FindFirstDescendant(cf => cf.ByAutomationId("NewTabBackground"));
+        var visible = bg is not null && !bg.IsOffscreen;
+        // It plays: a patch of the page's corner, away from the field and the orb, changes from one look to the next.
+        var r = bg?.BoundingRectangle ?? window.BoundingRectangle;
+        var patch = new Rectangle((int)r.Left + 40, (int)r.Top + 40, 120, 80);
+        Bitmap Look() { var bmp = new Bitmap(patch.Width, patch.Height); using var g = Graphics.FromImage(bmp); g.CopyFromScreen(patch.Location, Point.Empty, patch.Size); return bmp; }
+        using var one = Look(); Thread.Sleep(400); using var two = Look();
+        int moved = 0, blue = 0;
+        for (var y = 0; y < patch.Height; y += 2) for (var x = 0; x < patch.Width; x += 2)
+        {
+            var p1 = one.GetPixel(x, y); var p2 = two.GetPixel(x, y);
+            if (p1.B > p1.R + 40) blue++;
+            if (Math.Abs(p1.B - p2.B) + Math.Abs(p1.R - p2.R) > 12) moved++;
+        }
+        var tabShot = Shot("new-tab-background-gif");
+        Step("Settings › Appearance › New tab background: a GIF chosen in the file dialog plays behind the empty tab's orb and field",
+            dialogUp && chosen && named && bgShown && visible && blue > 200 && moved > 20,
+            $"dialog {dialogUp}, chosen {chosen}, named in Settings {named}, 12 frames {bgShown} ({Trace6().Split('\n').LastOrDefault(l => l.Contains("backdrop shown"))?.Trim()}), visible {visible}, picture pixels {blue}, pixels that moved {moved} · {bgSettingsShot} · {tabShot}");
+
+        Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_W);
+        Thread.Sleep(1200);
+        Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.OEM_COMMA);
+        Thread.Sleep(2000);
+        var nav2 = Find("Appearance", contains: true);
+        if (nav2 is not null) { Mouse.Click(CentreOf(nav2)); Thread.Sleep(1200); }
+        var remove = Find("Remove");
+        if (remove is not null) Mouse.Click(CentreOf(remove));
+        var bgRemoved = Await(() => Trace6().Contains("backdrop removed"), 6000);
+        Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_T);
+        Thread.Sleep(1500);
+        var bgAfter = window.FindFirstDescendant(cf => cf.ByAutomationId("NewTabBackground"));
+        var bgGone = bgAfter is null || bgAfter.IsOffscreen;
+        var filesGone = !Directory.EnumerateFiles(data, "newtab-background.*").Any();
+        var goneShot = Shot("new-tab-background-bgRemoved");
+        Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_W);
+        Thread.Sleep(1200);
+        Step("Remove takes the background away: the empty tab is plain again and the copy in the data folder is deleted", bgRemoved && bgGone && filesGone,
+            $"remove found {remove is not null}, bgRemoved {bgRemoved}, bgGone {bgGone}, file deleted {filesGone} · {goneShot}");
     }
 
     Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_T);
@@ -496,6 +563,40 @@ try
         barWidth is > 0 and <= 14 && sideShown && sideHidden, $"bar width {barWidth}, shown {sideShown}, hidden {sideHidden} · {sideShot} · {sideIdleShot}");
     if (sideBar is not null) { Mouse.MoveTo(CentreOf(sideBar)); Thread.Sleep(500); }
     Step("Point at the column's bar: it shows again, wider and a step in from the edge", Trace6().Split('\n').Count(l => l.Contains("overlay bar shown in TabScroll")) >= 2, Shot("scrollbar-side-hover"));
+    // The way back to the tab you are on: scroll the list up past it, a pill springs out at the bottom; rest on it, its label opens; press it, the list comes back to the tab.
+    if (tabScroll is not null)
+    {
+        int Count(string what) => Trace6().Split('\n').Count(l => l.Contains(what));
+        var hiddenBefore = Count("jump pill hidden");
+        Mouse.MoveTo(new Point(tabScroll.BoundingRectangle.Left + 60, tabScroll.BoundingRectangle.Top + tabScroll.BoundingRectangle.Height / 2)); Thread.Sleep(200);
+        Mouse.Scroll(15); Thread.Sleep(700);
+        var pillShown = Await(() => Trace6().Contains("jump pill shown down"), 3000);
+        var pillEl = window.FindFirstDescendant(cf => cf.ByAutomationId("JumpToTab"));
+        var pillRect = pillEl?.BoundingRectangle;
+        var listRect = tabScroll.BoundingRectangle;
+        var atFoot = pillRect is { } pr && pr.Width > 10 && pr.Bottom <= listRect.Bottom + 2 && pr.Bottom >= listRect.Bottom - 30 && Math.Abs(pr.Left + pr.Width / 2 - (listRect.Left + listRect.Width / 2)) < 20;
+        Step("Scroll the column's list up until the tab you are on is out of sight: a pill with its icon and a down arrow springs out at the foot of the list, centred",
+            pillShown && atFoot, $"shown down: {pillShown}, pill {pillRect}, list {listRect} · " + Shot("jump-pill"));
+        var closedWidth = pillRect?.Width ?? 0;
+        if (pillEl is not null) { Mouse.MoveTo(CentreOf(pillEl)); Thread.Sleep(1100); }
+        var pillOpened = Trace6().Contains("jump pill opened");
+        var openWidth = window.FindFirstDescendant(cf => cf.ByAutomationId("JumpToTab"))?.BoundingRectangle.Width ?? 0;
+        Step("Rest the pointer on the pill: \"Scroll to tab\" opens beside the icon", pillOpened && openWidth > closedWidth + 30, $"width {closedWidth} → {openWidth} · " + Shot("jump-pill-open"));
+        pillEl?.AsButton().Invoke();
+        var pillBack = Await(() => Count("jump pill hidden") > hiddenBefore, 3000);
+        Thread.Sleep(500);
+        // The pill hides itself only once the live row is back inside the list's window.
+        Step("Press the pill: the list scrolls back to the tab you are on and the pill goes away", pillBack && Trace6().Contains("jumped to tab"),
+            $"hidden again: {pillBack} · " + Shot("jump-pill-back"));
+        Mouse.Scroll(15); Thread.Sleep(600);
+        var shownAgain = Await(() => Count("jump pill shown down") >= 2, 3000);
+        var followsBefore = Count("list follows the live tab");
+        Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_T); Thread.Sleep(400); Keyboard.Type("about:blank#18"); Keyboard.Press(VirtualKeyShort.RETURN); Thread.Sleep(1200);
+        var lastPill = Trace6().Split('\n').LastOrDefault(l => l.Contains("jump pill"))?.Trim() ?? "";
+        Step("A new tab while the list is scrolled away: the list follows it to the end, and no pill is left behind",
+            shownAgain && Count("list follows the live tab") > followsBefore && !lastPill.Contains("shown"), $"pill back after scrolling away: {shownAgain}, last pill line: {lastPill} · " + Shot("jump-pill-new-tab"));
+        Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_W); Thread.Sleep(250);
+    }
     for (var k = 0; k < 19; k++) { Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_W); Thread.Sleep(250); }
     ToSpace(1);
 
