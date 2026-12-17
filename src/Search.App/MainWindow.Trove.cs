@@ -502,7 +502,7 @@ public partial class MainWindow
         {
             var img = new BitmapImage();
             img.BeginInit(); img.CacheOption = BitmapCacheOption.OnLoad; img.UriSource = new Uri(ThumbOf(i.Id)); img.DecodePixelWidth = 80; img.EndInit();
-            thumb = new Border { Width = 34, Height = 34, CornerRadius = new CornerRadius(8), Background = new ImageBrush(img) { Stretch = Stretch.UniformToFill } };
+            thumb = new Border { Width = 34, Height = 34, CornerRadius = new CornerRadius(8), Background = new ImageBrush(img) { Stretch = Stretch.UniformToFill, AlignmentY = AlignmentY.Top } };
         }
         else
         {
