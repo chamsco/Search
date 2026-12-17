@@ -49,6 +49,7 @@ public partial class MainWindow : Window
         profileId = profile ?? Spaces.PersonalId;
         InitializeComponent();
         TopScroll.ScrollChanged += (_, _) => KeepPlusInReach();
+        InitJumpPill();
         PreviewDragOver += (_, e) =>
         {
             var at = e.GetPosition(this);
@@ -195,6 +196,7 @@ public partial class MainWindow : Window
         t.LastSeen = DateTime.UtcNow;
         PeekFollows();
         ShowLive();
+        JumpFollowLive();
         SaveSoon();
     }
 
