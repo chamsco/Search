@@ -493,6 +493,40 @@ try
         barWidth is > 0 and <= 14 && sideShown && sideHidden, $"bar width {barWidth}, shown {sideShown}, hidden {sideHidden} · {sideShot} · {sideIdleShot}");
     if (sideBar is not null) { Mouse.MoveTo(CentreOf(sideBar)); Thread.Sleep(500); }
     Step("Point at the column's bar: it shows again, wider and a step in from the edge", Trace6().Split('\n').Count(l => l.Contains("overlay bar shown in TabScroll")) >= 2, Shot("scrollbar-side-hover"));
+    // The way back to the tab you are on: scroll the list up past it, a pill springs out at the bottom; rest on it, its label opens; press it, the list comes back to the tab.
+    if (tabScroll is not null)
+    {
+        int Count(string what) => Trace6().Split('\n').Count(l => l.Contains(what));
+        var hiddenBefore = Count("jump pill hidden");
+        Mouse.MoveTo(new Point(tabScroll.BoundingRectangle.Left + 60, tabScroll.BoundingRectangle.Top + tabScroll.BoundingRectangle.Height / 2)); Thread.Sleep(200);
+        Mouse.Scroll(15); Thread.Sleep(700);
+        var pillShown = Await(() => Trace6().Contains("jump pill shown down"), 3000);
+        var pillEl = window.FindFirstDescendant(cf => cf.ByAutomationId("JumpToTab"));
+        var pillRect = pillEl?.BoundingRectangle;
+        var listRect = tabScroll.BoundingRectangle;
+        var atFoot = pillRect is { } pr && pr.Width > 10 && pr.Bottom <= listRect.Bottom + 2 && pr.Bottom >= listRect.Bottom - 30 && Math.Abs(pr.Left + pr.Width / 2 - (listRect.Left + listRect.Width / 2)) < 20;
+        Step("Scroll the column's list up until the tab you are on is out of sight: a pill with its icon and a down arrow springs out at the foot of the list, centred",
+            pillShown && atFoot, $"shown down: {pillShown}, pill {pillRect}, list {listRect} · " + Shot("jump-pill"));
+        var closedWidth = pillRect?.Width ?? 0;
+        if (pillEl is not null) { Mouse.MoveTo(CentreOf(pillEl)); Thread.Sleep(1100); }
+        var pillOpened = Trace6().Contains("jump pill opened");
+        var openWidth = window.FindFirstDescendant(cf => cf.ByAutomationId("JumpToTab"))?.BoundingRectangle.Width ?? 0;
+        Step("Rest the pointer on the pill: \"Scroll to tab\" opens beside the icon", pillOpened && openWidth > closedWidth + 30, $"width {closedWidth} → {openWidth} · " + Shot("jump-pill-open"));
+        pillEl?.AsButton().Invoke();
+        var pillBack = Await(() => Count("jump pill hidden") > hiddenBefore, 3000);
+        Thread.Sleep(500);
+        // The pill hides itself only once the live row is back inside the list's window.
+        Step("Press the pill: the list scrolls back to the tab you are on and the pill goes away", pillBack && Trace6().Contains("jumped to tab"),
+            $"hidden again: {pillBack} · " + Shot("jump-pill-back"));
+        Mouse.Scroll(15); Thread.Sleep(600);
+        var shownAgain = Await(() => Count("jump pill shown down") >= 2, 3000);
+        var followsBefore = Count("list follows the live tab");
+        Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_T); Thread.Sleep(400); Keyboard.Type("about:blank#18"); Keyboard.Press(VirtualKeyShort.RETURN); Thread.Sleep(1200);
+        var lastPill = Trace6().Split('\n').LastOrDefault(l => l.Contains("jump pill"))?.Trim() ?? "";
+        Step("A new tab while the list is scrolled away: the list follows it to the end, and no pill is left behind",
+            shownAgain && Count("list follows the live tab") > followsBefore && !lastPill.Contains("shown"), $"pill back after scrolling away: {shownAgain}, last pill line: {lastPill} · " + Shot("jump-pill-new-tab"));
+        Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_W); Thread.Sleep(250);
+    }
     for (var k = 0; k < 19; k++) { Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_W); Thread.Sleep(250); }
     ToSpace(1);
 
