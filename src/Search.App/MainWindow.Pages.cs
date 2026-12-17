@@ -281,7 +281,7 @@ public partial class MainWindow
         return new
         {
             type = "settings", engineSuggests = d.EngineSuggests, startFresh = d.StartFresh, bookmarksBar = d.BookmarksBar, httpsUpgrade = d.HttpsUpgrade,
-            engine = d.Engine.ToString(), ask = d.Ask.ToString(), askOn = d.AskOn, customEngine = d.CustomEngine, look = d.Look.ToString(), newTabBackground = d.NewTabBackground.Length > 0 ? d.NewTabBackgroundName : "", downloadFolder = Shared.Prefs.EffectiveDownloadFolder,
+            engine = d.Engine.ToString(), ask = d.Ask.ToString(), askOn = d.AskOn, customEngine = d.CustomEngine, look = d.Look.ToString(), themePreset = d.ThemePreset, accent = d.Accent, newTabBackground = d.NewTabBackground.Length > 0 ? d.NewTabBackgroundName : "", downloadFolder = Shared.Prefs.EffectiveDownloadFolder,
             spacesOn = d.SpacesOn, closeIdleDays = d.CloseIdleDays, littleLinks = d.LittleLinks, peek = d.Peek, splitView = d.SplitView, altSplit = d.AltSplit, peekClick = d.PeekClick, peekStays = d.PeekStays, pinsPeek = d.PinsPeek, layout = d.Layout.ToString(), pinsAsRows = d.PinsAsRows, currentProfile = profileId,
             blockTrackers = d.BlockTrackers, siteSearch = d.SiteSearch, siteStylesOn = d.SiteStylesOn, proxyMode = d.ProxyMode.ToString(), proxyServer = d.ProxyServer, proxyUser = d.ProxyUser, proxyHasPassword = ProxyVault.Has, askHello = d.AskHello, fillFromCard = d.FillFromCard,
             spaces = Shared.Book.Spaces.Select(sp => new { id = sp.Id, name = sp.Name, colour = sp.Colour, colour2 = sp.Colour2, strength = sp.Strength.ToString(), icon = sp.IconIndex, shares = sp.SharesSignIns, profile = sp.ProfileId, first = sp.IsFirst }),
@@ -327,6 +327,8 @@ public partial class MainWindow
                 case "engine": if (Enum.TryParse<Engine>(S(), out var en)) d.Engine = en; break;
                 case "customEngine": d.CustomEngine = S(); break;
                 case "ask": if (Enum.TryParse<AskSite>(S(), out var ak)) d.Ask = ak; break;
+                case "themePreset": d.ThemePreset = Themes.Find(S()).Name; d.Accent = ""; break;
+                case "accent": d.Accent = Themes.Parse(S()) is { } ac ? Themes.Hex(ac) : ""; break;
                 case "look": if (Enum.TryParse<LookChoice>(S(), out var lk)) d.Look = lk; break;
             }
         });
@@ -373,7 +375,13 @@ public partial class MainWindow
     void ApplyPrefs()
     {
         var look = Shared.Prefs.Data.Look switch { LookChoice.Light => Palette.Look.Light, LookChoice.Dark => Palette.Look.Dark, _ => Palette.Look.System };
-        if (App.Look != look) { App.Look = look; Palette.Apply(Application.Current.Resources, look); }
+        var td = Shared.Prefs.Data;
+        if (App.Look != look || Palette.Preset != td.ThemePreset || Palette.Accent != td.Accent)
+        {
+            App.Look = look; Palette.Preset = td.ThemePreset; Palette.Accent = td.Accent;
+            Palette.Apply(Application.Current.Resources, look);
+            ThemeApplied();
+        }
         foreach (var t in Ordered()) if (t.View?.CoreWebView2 is { } c) { ApplyColorScheme(c); _ = InstallLinkScript(t, c); }
         SyncTrackerFilters();
         ApplyStylesEverywhere();

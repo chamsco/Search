@@ -28,8 +28,11 @@ public partial class MainWindow
 
     AnimationClock? backdropClock;
 
-    /// <summary>A GIF plays unless Windows' animations are off (test runs can say to play them anyway).</summary>
-    static bool GifsPlay => Moves || Environment.GetEnvironmentVariable("SEARCH_TEST_PLAY_GIFS") == "1";
+    /// <summary>A GIF plays unless Windows' animations are off.</summary>
+    static bool GifsPlay => Moves || TestMotion;
+
+    /// <summary>Test runs (whose machine has animations off) can ask the orb, GIFs and the theme wipe to move anyway, to check them.</summary>
+    static bool TestMotion => Environment.GetEnvironmentVariable("SEARCH_TEST_MOTION") == "1";
     string? backdropShown;
 
     void ChooseBackdrop()
@@ -96,15 +99,13 @@ public partial class MainWindow
         {
             Backdrop.Source = null;
             Backdrop.Visibility = Visibility.Collapsed;
-            Ball.OnPicture = false;
             return;
         }
         var frames = await LoadBackdrop(path);
         if (backdropShown != path) return; // changed again while it loaded
-        if (frames is null) { Backdrop.Visibility = Visibility.Collapsed; Ball.OnPicture = false; return; }
+        if (frames is null) { Backdrop.Visibility = Visibility.Collapsed; return; }
         Backdrop.Source = frames.Frames[0];
         Backdrop.Visibility = Visibility.Visible;
-        Ball.OnPicture = true;
         if (frames.Frames.Length > 1 && GifsPlay)
         {
             var anim = new ObjectAnimationUsingKeyFrames { RepeatBehavior = RepeatBehavior.Forever };

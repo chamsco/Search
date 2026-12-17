@@ -31,6 +31,10 @@ public sealed class PrefsData
     /// <summary>Settings › General › Suggestions from your search engine.</summary>
     public bool EngineSuggests { get; set; } = true;
     public LookChoice Look { get; set; } = LookChoice.System;
+    /// <summary>The theme panel's preset (Themes.Presets): Ask, Ink, Paper, Sage, Dusk, Rose, Ember, Mono.</summary>
+    public string ThemePreset { get; set; } = "Ask";
+    /// <summary>An accent colour of your own over the preset ("#RRGGBB"). Empty: the preset's own.</summary>
+    public string Accent { get; set; } = "";
     /// <summary>Settings › Appearance › New tab background: a copy of the picture (or GIF) in the data folder, by file name. Empty: none.</summary>
     public string NewTabBackground { get; set; } = "";
     /// <summary>The picture's own name when it was chosen, shown in Settings.</summary>
