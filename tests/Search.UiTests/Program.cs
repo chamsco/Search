@@ -66,6 +66,20 @@ using var automation = new UIA3Automation();
 var app = Launch();
 Window? window = null;
 // Text drawn in the app's popups (find count, bookmark card): the app's other top-level windows.
+// The app's own window: the process's main window, unless that is one of its popups (the bar over the page is a window of
+// its own and has no title), in which case the titled top-level window of the process.
+Window MainOf(Application a, int seconds)
+{
+    var w = a.GetMainWindow(automation, TimeSpan.FromSeconds(seconds));
+    var until = DateTime.UtcNow.AddSeconds(seconds);
+    while ((w is null || !w.Patterns.Window.IsSupported || string.IsNullOrEmpty(w.Title)) && DateTime.UtcNow < until)
+    {
+        Thread.Sleep(300);
+        try { w = a.GetAllTopLevelWindows(automation).FirstOrDefault(x => !string.IsNullOrEmpty(x.Title) && x.Patterns.Window.IsSupported) ?? w; } catch { }
+    }
+    return w!;
+}
+
 string PopupText(string automationId)
 {
     try
@@ -78,7 +92,7 @@ string PopupText(string automationId)
 
 try
 {
-    window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
+    window = MainOf(app, 30);
     Step("Launch Search.exe with an empty data folder", window is not null, window?.Title);
     window!.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Maximized);
     Thread.Sleep(4000);
@@ -361,7 +375,7 @@ try
     Step("Alt+F4: the window closes and the session is saved", saved, sessionText[..Math.Min(160, sessionText.Length)].Replace("|", "\\|"));
 
     app = Launch();
-    window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
+    window = MainOf(app, 30);
     window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Maximized);
     Thread.Sleep(5000);
     var restored = File.ReadAllText(Path.Combine(data, "session.json"));
@@ -379,7 +393,7 @@ try
     File.WriteAllText(Path.Combine(data, "spaces.json"),
         "[{\"id\":\"00000000-0000-0000-0000-000000000001\",\"name\":\"Personal\"},{\"id\":\"" + workId + "\",\"name\":\"Work\",\"colour\":1,\"icon\":0,\"sharesSignIns\":false}]");
     app = Launch();
-    window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
+    window = MainOf(app, 30);
     Thread.Sleep(5000);
     Fit();
     Step("Spaces on: the foot shows the space icons, Personal selected", window.FindFirstDescendant(cf => cf.ByAutomationId("NewSpace")) is not null, Shot("spaces-strip"));
@@ -666,7 +680,7 @@ try
     File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"spacesOn\":true,\"layout\":1,\"pinsAsRows\":true}");
     showUpdate = "1";
     app = Launch();
-    window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
+    window = MainOf(app, 30);
     window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Maximized);
     Thread.Sleep(5000);
     Step("Layout Top, pins as rows: tabs run along the top strip with the space icons, the column is gone", window.FindFirstDescendant(cf => cf.ByAutomationId("TopSettings")) is not null && window.FindFirstDescendant(cf => cf.ByAutomationId("NewSpace")) is not null, Shot("layout-top"));
@@ -742,7 +756,7 @@ try
     File.WriteAllText(Path.Combine(data, "session.json"),
         "{\"tabs\":[{\"url\":\"https://example.net/\",\"title\":\"Old page\",\"lastSeen\":\"2020-01-01T00:00:00Z\"},{\"url\":\"https://example.org/\",\"title\":\"Example Domain\"}],\"active\":1,\"splits\":[]}");
     app = Launch();
-    window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
+    window = MainOf(app, 30);
     window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Maximized);
     Thread.Sleep(7000);
     Step("A tab left alone for years, with Close tabs left alone set to a day: it is closed into the archive, the other stays",
@@ -920,7 +934,7 @@ try
     Quit();
     var listed = DataText("windows.json").Contains("\"id\"");
     app = Launch();
-    window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
+    window = MainOf(app, 30);
     Thread.Sleep(9000);
     var back = app.GetAllTopLevelWindows(automation).Count(w => !string.IsNullOrEmpty(w.Title));
     Step("Quit with two windows (Ctrl+Shift+Q), open Search again: both windows come back, each with its own tabs", listed && back >= 2 && Directory.GetFiles(data, "session-w*.json").Length >= 1, $"windows.json lists one: {listed}, windows open: {back}, window session files: {Directory.GetFiles(data, "session-w*.json").Length} · " + Shot("windows-restored"));
@@ -936,7 +950,7 @@ try
     File.WriteAllText(Path.Combine(data, "session.json"),
         "{\"tabs\":[{\"url\":\"https://example.org/\",\"title\":\"Example Domain\"},{\"url\":\"https://example.com/\",\"title\":\"Example Domain\"},{\"url\":\"https://example.net/\",\"title\":\"Example Domain\"}],\"active\":0}");
     app = Launch();
-    window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
+    window = MainOf(app, 30);
     window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Maximized);
     Thread.Sleep(7000);
 
@@ -1127,7 +1141,7 @@ try
     File.WriteAllText(Path.Combine(data, "session.json"),
         "{\"tabs\":[{\"url\":\"https://example.org/\",\"title\":\"Example Domain\"},{\"url\":\"https://example.com/\",\"title\":\"Example Domain\"},{\"url\":\"https://example.net/\",\"title\":\"Example Domain\"}],\"active\":0}");
     app = Launch();
-    window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
+    window = MainOf(app, 30);
     window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Maximized);
     Thread.Sleep(7000);
 
@@ -1202,7 +1216,7 @@ try
 
     Quit();
     app = Launch();
-    window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
+    window = MainOf(app, 30);
     window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Maximized);
     Thread.Sleep(8000);
     Step("Quit and open again: the group, the folder and the folder inside it are still there", Heading("Research") is not null && Heading("Work") is not null && Heading("Deep") is not null,
@@ -1298,7 +1312,7 @@ try
     File.WriteAllText(Path.Combine(data, "styles.json"), "{\"hosts\":{\"localhost\":\"body{background:rgb(1,2,3)!important}\"}}");
     File.WriteAllText(Path.Combine(data, "session.json"), "{\"tabs\":[{\"url\":\"" + origin6 + "/\",\"title\":\"Wave six\"}],\"active\":0}");
     app = Launch();
-    window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
+    window = MainOf(app, 30);
     window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Maximized);
     Thread.Sleep(9000);
 
@@ -1445,7 +1459,7 @@ try
     File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"httpsUpgrade\":false,\"pinsAsRows\":true}");
     File.WriteAllText(Path.Combine(data, "session.json"), "{\"tabs\":[{\"url\":\"" + origin6 + "/\",\"title\":\"Wave six\"}],\"active\":0,\"folders\":[{\"id\":\"6f1b2c3d-0000-4000-8000-000000000001\",\"name\":\"Seeded live\",\"feed\":\"" + origin6 + "/feed.xml\"}]}");
     app = Launch();
-    window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
+    window = MainOf(app, 30);
     window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Maximized);
     var postOne = Await(() => OnPage("Post one") is not null || window!.FindFirstDescendant(cf => cf.ByName("Post one")) is not null, 25000);
     Step("A live folder (pin folder with a feed address): its latest posts fill it a few seconds after launch", postOne && window.FindFirstDescendant(cf => cf.ByName("Post two & more")) is not null, "feed: " + origin6 + "/feed.xml · " + Shot("live-folder"));
@@ -1465,7 +1479,7 @@ try
     File.WriteAllText(Path.Combine(data, "mecard.json"), "{\"given\":\"Ana\",\"family\":\"Diaz\",\"organization\":\"Acme\",\"emails\":[\"ana@example.com\"],\"phones\":[\"+33 6 12 34 56 78\"],\"addresses\":[{\"street\":\"1 Rue Haute\",\"city\":\"Lyon\",\"postal\":\"69001\",\"country\":\"FR\"}]}");
     File.WriteAllText(Path.Combine(data, "session.json"), "{\"tabs\":[{\"url\":\"" + origin6 + "/login\",\"title\":\"\"}],\"active\":0}");
     app = Launch();
-    window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
+    window = MainOf(app, 30);
     window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Maximized);
     Thread.Sleep(7000);
     string VaultText() => DataText("vault.json");
@@ -1583,7 +1597,7 @@ try
     data = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "search-ui-w7i-" + Guid.NewGuid().ToString("N")[..8])).FullName;
     File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"httpsUpgrade\":false}");
     app = Launch();
-    window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
+    window = MainOf(app, 30);
     window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Maximized);
     Thread.Sleep(5000);
     Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.OEM_COMMA);
@@ -1632,7 +1646,7 @@ try
     File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"httpsUpgrade\":false,\"spacesOn\":true}");
     File.WriteAllText(Path.Combine(data, "sync.json"), System.Text.Json.JsonSerializer.Serialize(new { on = true, folder = syncShared }));
     app = Launch();
-    window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
+    window = MainOf(app, 30);
     window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Maximized);
     Thread.Sleep(6000);
     var syncIn = Await(() => DataText("bookmarks.json").Contains("Synced Mark") && DataText("spaces.json").Contains("Synced Space") && DataText("prefs.json").Contains("\"engineSuggests\":false"), 15000);
@@ -1689,7 +1703,7 @@ try
     File.WriteAllText(Path.Combine(data, "session.json"), "{\"tabs\":[{\"url\":\"" + origin6 + "/login\",\"title\":\"\"}],\"active\":0}");
     showUpdate = origin6 + "/update.exe";
     app = Launch();
-    window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
+    window = MainOf(app, 30);
     window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Maximized);
     Thread.Sleep(7000);
     AutomationElement? ById(string id) { try { return window!.FindFirstDescendant(cf => cf.ByAutomationId(id)); } catch { return null; } }
@@ -1833,7 +1847,7 @@ try
     File.WriteAllText(Path.Combine(extDir, "popup.html"), "<!doctype html><title>Popup</title><body style='font:16px sans-serif;padding:20px'><h2>Popup of Test Ext</h2>");
     File.WriteAllText(Path.Combine(data, "extensions.json"), "{\"items\":[{\"key\":\"seeded0001\",\"name\":\"Test Ext\",\"version\":\"1.0\",\"description\":\"Marks pages\",\"popup\":\"popup.html\",\"enabled\":true,\"permissions\":[],\"sites\":[\"http://localhost/*\"]}]}");
     app = Launch();
-    window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
+    window = MainOf(app, 30);
     window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Maximized);
     Thread.Sleep(7000);
     AutomationElement? ExtById(string id) { try { return window!.FindFirstDescendant(cf => cf.ByAutomationId(id)); } catch { return null; } }
@@ -1906,7 +1920,7 @@ try
     File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"httpsUpgrade\":false,\"proxyMode\":2,\"proxyServer\":\"127.0.0.1:" + proxyPort + "\"}");
     File.WriteAllText(Path.Combine(data, "session.json"), "{\"tabs\":[{\"url\":\"http://proxy-probe.test/\",\"title\":\"\"}],\"active\":0}");
     app = Launch();
-    window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
+    window = MainOf(app, 30);
     window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Maximized);
     var viaProxy = Await(() => OnPage("Via the proxy") is not null, 20000);
     string saw; lock (proxySaw) saw = string.Join(" / ", proxySaw.Where(l => l.Contains("proxy-probe")).Take(2));
@@ -1951,7 +1965,7 @@ try
     data = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "search-ui-w6a-" + Guid.NewGuid().ToString("N")[..8])).FullName;
     File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"httpsUpgrade\":false,\"proxyMode\":2,\"proxyServer\":\"127.0.0.1:" + authPort + "\"}");
     app = Launch();
-    window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
+    window = MainOf(app, 30);
     window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Maximized);
     Thread.Sleep(5000);
     Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.OEM_COMMA);
@@ -1971,7 +1985,7 @@ try
     Quit();
     File.WriteAllText(Path.Combine(data, "session.json"), "{\"tabs\":[{\"url\":\"http://proxy-auth.test/\",\"title\":\"\"}],\"active\":0}");
     app = Launch();
-    window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
+    window = MainOf(app, 30);
     window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Maximized);
     var signed = Await(() => OnPage("Signed in at the proxy") is not null, 25000);
     string sawAuth; lock (authSaw) sawAuth = string.Join(" / ", authSaw);
@@ -2017,7 +2031,7 @@ try
     File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"httpsUpgrade\":false}");
     File.WriteAllText(Path.Combine(data, "session.json"), "{\"tabs\":[{\"url\":\"https://localhost:" + tlsPort + "/\",\"title\":\"\"}],\"active\":0}");
     app = Launch();
-    window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
+    window = MainOf(app, 30);
     window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Maximized);
     var certAsked = Await(() => Anywhere($"localhost:{tlsPort} asks who you are") is not null, 25000);
     var certShot = Shot("client-certificate-card");

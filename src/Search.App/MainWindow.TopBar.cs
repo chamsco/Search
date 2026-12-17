@@ -222,6 +222,9 @@ public partial class MainWindow
         EndEditing(false);
     }
 
+    /// <summary>A script run without waiting for it: a page closed meanwhile fails it, which is no error worth a crash report.</summary>
+    static void Quietly(Task task) => task.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+
     void BarCopy_Click(object sender, RoutedEventArgs e)
     {
         if (live is not { IsBlank: false } t) return;

@@ -176,7 +176,7 @@ public partial class MainWindow
             formOffered[tab.Id] = key;
             Ask($"Use a strong password for {host}?", "Search makes one and fills it in. It is offered for keeping when you sign up.",
             [
-                ("Use", () => _ = core.ExecuteScriptAsync("window.__searchFillNew(" + JsonSerializer.Serialize(PasswordGenerator.Make()) + ")")),
+                ("Use", () => Quietly(core.ExecuteScriptAsync("window.__searchFillNew(" + JsonSerializer.Serialize(PasswordGenerator.Make()) + ")"))),
                 ("Not now", () => { }),
             ]);
             return;
