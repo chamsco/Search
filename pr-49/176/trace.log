@@ -1,0 +1,14 @@
+[19:32:40.071] ask switch shown
+[19:32:40.101] stage shows 0 page(s) in Personal, live blank
+[19:32:40.104] ball still: animations are off
+[19:32:40.173] mode pill 28 tall in a field row of 28
+[19:32:40.345] stage check: 0 visible (native 0) in Personal, live blank: 
+[19:32:44.605] stage shows 1 page(s) in Personal, live search://settings
+[19:32:44.665] stage check: 1 visible (native 1) in Personal, live search://settings: search://settings
+[19:32:50.944] ask switch shown
+[19:32:51.520] stage shows 1 page(s) in Personal, live http://localhost:19337/
+[19:32:51.558] agent pill shown: Claude Code is controlling Search
+[19:32:51.632] stage check: 1 visible (native 1) in Personal, live http://localhost:19337/: http://localhost:19337/
+[19:32:57.220] ask switch shown
+[19:32:57.225] agent control stopped from the pill
+[19:32:57.226] agent pill hidden
