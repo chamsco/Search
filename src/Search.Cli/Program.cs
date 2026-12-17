@@ -47,7 +47,8 @@ static class Program
             Argv = args, Session = session, Tab = tab, TimeoutMs = timeoutMs,
             Caller = CallerName(), Cwd = Environment.CurrentDirectory,
         };
-        if ((args[0] == "batch" && args.Count == 1) || args.Contains("--stdin"))
+        // batch with no commands on its line (only flags such as --bail) reads them from stdin.
+        if ((args[0] == "batch" && args.Skip(1).All(a => a.StartsWith('-'))) || args.Contains("--stdin"))
         {
             if (!Console.IsInputRedirected) return Usage(json, args[0] == "batch" ? "batch reads its commands from stdin: pipe them in or use a heredoc" : "--stdin reads from stdin: pipe the script in");
             req.Stdin = Console.In.ReadToEnd();

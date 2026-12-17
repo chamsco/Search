@@ -66,6 +66,13 @@
 
   function textOf(el) { return norm(el.innerText !== undefined ? el.innerText : el.textContent); }
 
+  // A label's own words: a <select> inside it would otherwise lend it every option's text.
+  function labelText(l) {
+    const c = l.cloneNode(true);
+    for (const x of c.querySelectorAll('select,textarea,input,button,option')) x.remove();
+    return norm(c.textContent);
+  }
+
   function name(el) {
     const by = el.getAttribute('aria-labelledby');
     if (by) {
@@ -80,8 +87,8 @@
       const t = (el.getAttribute('type') || '').toLowerCase();
       if (['submit', 'button', 'reset'].includes(t)) return norm(el.value || (t === 'submit' ? 'Submit' : t === 'reset' ? 'Reset' : ''));
       if (t === 'image') return norm(el.alt || el.value);
-      if (el.labels && el.labels.length) return norm([...el.labels].map(l => textOf(l)).join(' '));
-      const wrap = el.closest('label'); if (wrap) return textOf(wrap);
+      if (el.labels && el.labels.length) return norm([...el.labels].map(labelText).join(' '));
+      const wrap = el.closest('label'); if (wrap) return labelText(wrap);
       return norm(el.getAttribute('placeholder') || el.getAttribute('title') || '');
     }
     if (tag === 'img' || tag === 'area') return norm(el.getAttribute('alt') || el.getAttribute('title') || '');
