@@ -477,6 +477,51 @@ try
     Step("Point at the page's edge: the bar comes back wider and a step in from the edge, easy to grab",
         hoverCols.Count > shownCols.Count && shownCols.Count > 0 && hoverCols.Min() > shownCols.Min() && hoverCols.Max() > shownCols.Max(),
         $"hover columns [{string.Join(",", hoverCols)}] vs scrolled [{string.Join(",", shownCols)}] · " + Shot("scrollbar-page-hover"));
+    // Issue #43: the address over the page. A frosted strip with the address in a pill; scrolling down minimises it
+    // (buttons go, the pill shrinks and narrows, the strip thins), scrolling up or the pointer at the top brings it back.
+    {
+        string BarState() => Trace6().Split('\n').LastOrDefault(l => l.Contains("top bar minimised") || l.Contains("top bar full")) is { } l && l.Contains("minimised") ? "minimised" : "full";
+        AutomationElement? PillEl() => Anywhere("https://en.wikipedia.org/wiki/Web_browser") ?? Anywhere("https://en.wikipedia.org/wiki/Frost");
+        double PillWidth() { try { return PillEl()?.BoundingRectangle.Width ?? 0; } catch { return 0; } }
+        var tbMid = new Point(wb2.Right - 300, wb2.Top + wb2.Height / 2);
+        Mouse.MoveTo(tbMid); Mouse.Scroll(30); Thread.Sleep(1800);
+        var tbShown = Trace6().Contains("top bar shown");
+        var tbFullW = PillWidth();
+        var pillEl = PillEl();
+        var tbHasHost = pillEl is not null && Anywhere("en.wikipedia.org") is not null;
+        var tbFullShot = Shot("topbar-full");
+        Step("A page shows the address over its top: a frosted strip, the site in a centred pill, back, forward and reload at the left",
+            tbShown && tbFullW > 280 && tbHasHost && BarState() == "full", $"bar shown: {tbShown}, pill {tbFullW:0} px wide, site in pill: {tbHasHost} · {tbFullShot}");
+        Mouse.MoveTo(tbMid); Mouse.Scroll(-6); Thread.Sleep(1800);
+        var tbMiniW = PillWidth();
+        var tbMiniState = BarState();
+        var tbMiniShot = Shot("topbar-minimised");
+        Step("Scrolling down minimises it and keeps it: the pill shrinks and narrows inside a thinner frosted strip",
+            tbMiniState == "minimised" && tbMiniW > 60 && tbMiniW < tbFullW * 0.6 && PillEl() is not null, $"state {tbMiniState}, pill {tbFullW:0} then {tbMiniW:0} px · {tbMiniShot}");
+        Mouse.MoveTo(tbMid); Mouse.Scroll(1); Thread.Sleep(1800);
+        var tbUpW = PillWidth();
+        var tbUpState = BarState();
+        Step("Scrolling up a little brings it back full size", tbUpState == "full" && tbUpW > tbFullW - 6, $"state {tbUpState}, pill back to {tbUpW:0} px · " + Shot("topbar-scrolled-up"));
+        Mouse.MoveTo(tbMid); Mouse.Scroll(-6); Thread.Sleep(1800);
+        var tbDownAgain = BarState() == "minimised";
+        // The minimised pill is 34 px tall at most, centred in the thin strip: the page's top edge is 17 px above its centre.
+        var tbPr = PillEl()?.BoundingRectangle;
+        var tbPageTop = tbPr is { } r ? (int)(r.Top + r.Height / 2) - 17 : wb2.Top + 8;
+        var tbHx = wb2.Right - 150;
+        Mouse.MoveTo(new Point(tbHx, tbPageTop + 60)); Thread.Sleep(200);
+        Mouse.MoveTo(new Point(tbHx, tbPageTop + 30)); Thread.Sleep(150);
+        var tbHoverAt = tbPageTop + 5;
+        Mouse.MoveTo(new Point(tbHx, tbHoverAt)); Thread.Sleep(1800);
+        var tbHoverState = BarState();
+        Step("Minimised, the pointer at the top of the page brings the bar back", tbDownAgain && tbHoverState == "full", $"minimised first: {tbDownAgain}, then {tbHoverState} with the pointer at y {tbHoverAt} · " + Shot("topbar-hover"));
+        Mouse.MoveTo(tbMid); Thread.Sleep(1200);
+        if (PillEl() is { } pe) Mouse.Click(CentreOf(pe));
+        var tbEditing = Await(() => Trace6().Contains("pill editing"), 4000);
+        Thread.Sleep(600);
+        Keyboard.Type("https://en.wikipedia.org/wiki/Frost"); Keyboard.Press(VirtualKeyShort.RETURN);
+        var tbWent = Await(() => Anywhere("https://en.wikipedia.org/wiki/Frost") is not null, 15000);
+        Step("Clicking the pill edits the address right there; Enter goes", tbEditing && tbWent, $"editing: {tbEditing}, pill shows the new page: {tbWent} · " + Shot("topbar-edited"));
+    }
     for (var k = 0; k < 18; k++) { Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_T); Thread.Sleep(400); Keyboard.Type("about:blank#" + k); Keyboard.Press(VirtualKeyShort.RETURN); Thread.Sleep(500); }
     Thread.Sleep(1000);
     var tabScroll = window.FindFirstDescendant(cf => cf.ByAutomationId("TabScroll"));
@@ -1584,16 +1629,16 @@ try
     // The page's actions live in the tab's own menu; the row itself is the address.
     Mouse.MoveTo(RowPoints6()); Thread.Sleep(500);
     var copyOnRow = OnPage("Copy link");
-    Step("Hover the tab: a copy-link button sits at the far right of the row, no second address bar above the pages", copyOnRow is not null && ById("AddressPill") is null && ById("AddressText") is null, $"copy button on row: {copyOnRow is not null} · " + Shot("column-address"));
+    Step("Hover the tab: a copy-link button sits at the far right of the row", copyOnRow is not null, $"copy button on row: {copyOnRow is not null} · " + Shot("column-address"));
     if (copyOnRow is not null) Mouse.Click(CentreOf(copyOnRow));
     var copied = Await(() => Trace6().Contains("link copied"), 5000);
     Mouse.MoveTo(new Point(window.BoundingRectangle.Left + 700, window.BoundingRectangle.Top + 400)); Thread.Sleep(300);
-    // A plain click on the tab you are on edits its address where it is.
+    // A plain click on the tab you are on edits its address (in the pill over the page, issue #43).
     Mouse.Click(new Point(RowPoints6().X + 20, RowPoints6().Y));
     Thread.Sleep(900);
     Keyboard.Type(origin6 + "/signup"); Keyboard.Press(VirtualKeyShort.RETURN);
     var navigated = Await(() => window!.FindAllDescendants().Any(el => { try { return el.Name == "Sign up"; } catch { return false; } }), 12000);
-    Step("Clicking the tab you are on changes its address right there, no new tab; Copy link copied it", navigated && copied, $"tab titled Sign up: {navigated}, copied: {copied} · " + Shot("column-address-edit"));
+    Step("Clicking the tab you are on edits its address in the pill, no new tab; Copy link copied it", navigated && copied, $"tab titled Sign up: {navigated}, copied: {copied} · " + Shot("column-address-edit"));
     Mouse.Click(RowPoints6(), MouseButton.Right);
     Thread.Sleep(900);
     var menuHas = new[] { "Bookmark This Page", "Take Screenshot", "Share", "Style This Site" }.All(n => MenuEntry(n) is not null);

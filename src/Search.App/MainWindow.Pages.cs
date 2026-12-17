@@ -67,7 +67,7 @@ public partial class MainWindow
 
     void OnPageMessage(Tab tab, CoreWebView2 core, CoreWebView2WebMessageReceivedEventArgs e)
     {
-        if (LinkMessage(tab, e) || FormMessage(tab, core, e)) return;
+        if (TopBarMessage(tab, core, e) || LinkMessage(tab, e) || FormMessage(tab, core, e)) return;
         // Any web page can post a message; only our own pages are listened to.
         if (PageUrl(e.Source) is null || PageUrl(core.Source) is null) return;
         try
@@ -280,7 +280,7 @@ public partial class MainWindow
         {
             type = "settings", engineSuggests = d.EngineSuggests, startFresh = d.StartFresh, bookmarksBar = d.BookmarksBar, httpsUpgrade = d.HttpsUpgrade,
             engine = d.Engine.ToString(), ask = d.Ask.ToString(), askOn = d.AskOn, customEngine = d.CustomEngine, look = d.Look.ToString(), downloadFolder = Shared.Prefs.EffectiveDownloadFolder,
-            spacesOn = d.SpacesOn, closeIdleDays = d.CloseIdleDays, littleLinks = d.LittleLinks, peek = d.Peek, splitView = d.SplitView, altSplit = d.AltSplit, peekClick = d.PeekClick, peekStays = d.PeekStays, pinsPeek = d.PinsPeek, layout = d.Layout.ToString(), pinsAsRows = d.PinsAsRows, currentProfile = profileId,
+            spacesOn = d.SpacesOn, closeIdleDays = d.CloseIdleDays, littleLinks = d.LittleLinks, peek = d.Peek, splitView = d.SplitView, altSplit = d.AltSplit, peekClick = d.PeekClick, peekStays = d.PeekStays, pinsPeek = d.PinsPeek, layout = d.Layout.ToString(), pinsAsRows = d.PinsAsRows, frostedBar = d.FrostedBar, currentProfile = profileId,
             blockTrackers = d.BlockTrackers, siteSearch = d.SiteSearch, siteStylesOn = d.SiteStylesOn, proxyMode = d.ProxyMode.ToString(), proxyServer = d.ProxyServer, proxyUser = d.ProxyUser, proxyHasPassword = ProxyVault.Has, askHello = d.AskHello, fillFromCard = d.FillFromCard,
             spaces = Shared.Book.Spaces.Select(sp => new { id = sp.Id, name = sp.Name, colour = sp.Colour, colour2 = sp.Colour2, strength = sp.Strength.ToString(), icon = sp.IconIndex, shares = sp.SharesSignIns, profile = sp.ProfileId, first = sp.IsFirst }),
             profiles = Shared.Book.Profiles.Select(pf => new { id = pf.Id, name = pf.Name, personal = pf.IsPersonal }),
@@ -304,6 +304,7 @@ public partial class MainWindow
                 case "bookmarksBar": d.BookmarksBar = B(); break;
                 case "spacesOn": d.SpacesOn = B(); break;
                 case "pinsAsRows": d.PinsAsRows = B(); break;
+                case "frostedBar": d.FrostedBar = B(); break;
                 case "closeIdleDays": d.CloseIdleDays = value.ValueKind == JsonValueKind.Number ? Math.Max(0, value.GetInt32()) : 0; break;
                 case "littleLinks": d.LittleLinks = B(); break;
                 case "peek": d.Peek = B(); break;
@@ -382,6 +383,7 @@ public partial class MainWindow
         ApplyLayout();
         ApplyWash();
         RebuildStrip();
+        PlaceTopBar();
         PostToPages(SettingsMessage(), "settings");
     }
 
@@ -389,6 +391,13 @@ public partial class MainWindow
     static async Task InstallScrollbars(CoreWebView2 core)
     {
         try { await core.AddScriptToExecuteOnDocumentCreatedAsync(ScrollbarScript.Source); }
+        catch (Exception e) { App.Log(e); }
+    }
+
+    /// <summary>The frosted strip of the address over the page (TopBarScript), on every page of a tab from its first document on.</summary>
+    static async Task InstallTopBar(CoreWebView2 core)
+    {
+        try { await core.AddScriptToExecuteOnDocumentCreatedAsync(TopBarScript.Source); }
         catch (Exception e) { App.Log(e); }
     }
 
