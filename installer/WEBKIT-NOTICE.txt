@@ -1,0 +1,14 @@
+WebKit for Windows, as shipped with Search
+
+This folder holds WebKit's Windows port, built by the Playwright project
+(https://github.com/microsoft/playwright, browser_patches/webkit), revision 2405, WebKit 27.2.
+Search loads it to draw tabs you open in WebKit.
+
+WebKit is free software. Its parts are licensed under the GNU Lesser General Public License,
+version 2.1 or later (WebCore, JavaScriptCore), and BSD-style licences (WebKit, WTF, bmalloc).
+The source is at https://github.com/WebKit/WebKit; Playwright's changes to it are at
+https://github.com/microsoft/playwright/tree/main/browser_patches/webkit. The libraries beside
+it (ICU, curl, LibreSSL, cairo, harfbuzz, libxml2, libxslt, sqlite, libpng, libjpeg-turbo,
+libwebp, libjxl, brotli, nghttp2, ngtcp2, lcms2, expat, ANGLE) carry their own open-source licences.
+
+You may replace these DLLs with your own build of WebKit, as the LGPL allows.

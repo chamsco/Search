@@ -11,6 +11,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
+using Search.App.WebKit;
 using Search.Core;
 
 namespace Search.App;
@@ -211,11 +212,11 @@ public partial class MainWindow : Window
         if (!live.IsBlank) { keep.Add(live); if (SplitOf(live) is { } own) foreach (var id in own.Tabs) if (TabById(id) is { } m) keep.Add(m); }
         // Every page on the stage, not only this space's: a page left showing in the space you came from
         // (Settings, say) would otherwise stay on top of the one you switched to.
-        var keepViews = keep.Select(k => k.View).OfType<WebView2>().ToHashSet();
-        foreach (var ov in Stage.Children.OfType<WebView2>()) if (!keepViews.Contains(ov)) ov.Visibility = Visibility.Hidden;
+        var keepViews = keep.Select(k => k.Page).OfType<HwndHost>().ToHashSet();
+        foreach (var ov in Stage.Children.OfType<HwndHost>()) if (!keepViews.Contains(ov)) ov.Visibility = Visibility.Hidden;
         if (live.IsBlank)
         {
-            if (live.View is not null) live.View.Visibility = Visibility.Hidden;
+            if (live.Page is { } hidden) hidden.Visibility = Visibility.Hidden;
             FillBlank();
             Blank.Visibility = Visibility.Visible;
             BlankField.Text = "";
@@ -236,7 +237,7 @@ public partial class MainWindow : Window
             }
             else Dispatcher.BeginInvoke(() => view.Focus(), DispatcherPriority.Input);
         }
-        App.Trace($"stage shows {Stage.Children.OfType<WebView2>().Count(v => v.Visibility == Visibility.Visible)} page(s) in {space.Name}, live {(live.IsBlank ? "blank" : live.Url)}");
+        App.Trace($"stage shows {Stage.Children.OfType<HwndHost>().Count(v => v.Visibility == Visibility.Visible)} page(s) in {space.Name}, live {(live.IsBlank ? "blank" : live.Url)} ({live.Engine})");
         Dispatcher.BeginInvoke(TraceStage, DispatcherPriority.ApplicationIdle);
         UpdateDoors();
     }
@@ -245,18 +246,20 @@ public partial class MainWindow : Window
     void TraceStage()
     {
         if (live is null) return;
-        var views = Stage.Children.OfType<WebView2>().ToList();
+        var views = Stage.Children.OfType<HwndHost>().ToList();
         var shown = views.Where(v => v.IsVisible).Select(v => TabOfView(v)?.Url ?? "?").ToList();
         var native = views.Count(v => v.Handle != IntPtr.Zero && Native.IsWindowVisible(v.Handle));
         App.Trace($"stage check: {shown.Count} visible (native {native}) in {space.Name}, live {(live.IsBlank ? "blank" : live.Url)}: {string.Join(" + ", shown)}");
     }
 
-    Tab? TabOfView(WebView2 v) => states.Values.SelectMany(st => st.Pins.Concat(st.Tabs)).FirstOrDefault(t => t.View == v);
+    Tab? TabOfView(HwndHost v) => states.Values.SelectMany(st => st.Pins.Concat(st.Tabs)).FirstOrDefault(t => t.Page == v);
 
     /// <summary>A tab restored from last time holds no page until it is first shown.</summary>
-    WebView2 Wake(Tab t)
+    HwndHost Wake(Tab t)
     {
-        if (t.View is not null) return t.View;
+        if (t.Page is { } made) return made;
+        t.Engine = EngineFor(t);
+        if (t.Engine == Renderer.WebKit) return WakeKit(t);
         var view = new WebView2 { Visibility = Visibility.Hidden, DefaultBackgroundColor = System.Drawing.Color.Transparent };
         t.View = view;
         Stage.Children.Add(view);
@@ -349,6 +352,7 @@ public partial class MainWindow : Window
         core.ContainsFullScreenElementChanged += (_, _) => FullScreen(core.ContainsFullScreenElement);
 
         if (t == live) RoundLiveView();
+        await SetCarriedCookies(t, core);
         if (navigate && !t.IsBlank) core.Navigate(NavTarget(t.Url));
     }
 
@@ -440,7 +444,7 @@ public partial class MainWindow : Window
         if (!t.IsBlank) closed.Push(t.ToEntry(), index);
         LeaveSplit(t, relayout: false);
         list.RemoveAt(index);
-        if (t.View is not null) { Stage.Children.Remove(t.View); t.View.Dispose(); t.View = null; }
+        DropPage(t);
         if (t == live)
         {
             live = null;
@@ -496,17 +500,20 @@ public partial class MainWindow : Window
         if (live is null) return;
         live.Url = url;
         live.Fresh = false;
+        // A site whose engine is the other one (your choice for it, or Auto) gets a page of that engine.
+        if (!live.Asleep && EngineFor(live, url) != live.Engine) DropPage(live);
+        var fresh = live.Asleep;
         var view = Wake(live);
-        if (view.CoreWebView2 is not null) view.CoreWebView2.Navigate(NavTarget(url));
+        if (!fresh && view is WebView2 { CoreWebView2: { } core }) core.Navigate(NavTarget(url));
+        else if (!fresh && view is WebKitView kit) kit.Navigate(url);
         ShowLive();
     }
 
     void UpdateDoors()
     {
-        var core = live?.View?.CoreWebView2;
-        BackDoor.IsEnabled = TopBackDoor.IsEnabled = core?.CanGoBack ?? false;
-        ForwardDoor.IsEnabled = TopForwardDoor.IsEnabled = core?.CanGoForward ?? false;
-        ReloadDoor.IsEnabled = TopReloadDoor.IsEnabled = core is not null && live is { IsBlank: false };
+        BackDoor.IsEnabled = TopBackDoor.IsEnabled = LiveCanGoBack;
+        ForwardDoor.IsEnabled = TopForwardDoor.IsEnabled = LiveCanGoForward;
+        ReloadDoor.IsEnabled = TopReloadDoor.IsEnabled = LiveHasPage && live is { IsBlank: false };
         RefreshPageBar();
     }
 
@@ -515,7 +522,7 @@ public partial class MainWindow : Window
     void RoundLiveView()
     {
         if (live is not null && SplitOf(live) is not null && Stage.ActualWidth > 50) { LayoutStage(); return; }
-        if (live?.View is not { } view) return;
+        if (live?.Page is not { } view) return;
         var source = PresentationSource.FromVisual(this);
         var scale = source?.CompositionTarget?.TransformToDevice.M11 ?? 1;
         if (view.Handle != IntPtr.Zero)
@@ -790,7 +797,7 @@ public partial class MainWindow : Window
             else if (e.Key == Key.Escape) { EndEditing(false); e.Handled = true; }
             return;
         }
-        FieldKeys(field, InlineOffers, e, () => { EndEditing(false); live?.View?.Focus(); });
+        FieldKeys(field, InlineOffers, e, () => { EndEditing(false); live?.Page?.Focus(); });
     }
 
     void InlineField_LostFocus(object sender, KeyboardFocusChangedEventArgs e)
@@ -922,6 +929,7 @@ public partial class MainWindow : Window
             menu.Items.Add(move);
         }
         AddSplitItems(menu, t, (h, a, on) => Item(h, a, null, on));
+        AddEngineItems(menu, t);
         menu.Items.Add(Item("Put to Sleep", () => Sleep(t), enabled: !t.Asleep && t != live && !(live is not null && SplitOf(live)?.Holds(t.Id) == true)));
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("Close Tab", () => Close(t), "Ctrl+W"));
@@ -932,10 +940,8 @@ public partial class MainWindow : Window
     /// <summary>The page is let go of, its memory with it; the row stays and loads again when shown.</summary>
     void Sleep(Tab t)
     {
-        if (t.View is null || t == live) return;
-        Stage.Children.Remove(t.View);
-        t.View.Dispose();
-        t.View = null;
+        if (t.Asleep || t == live) return;
+        DropPage(t);
         t.Loading = false;
     }
 
@@ -1127,14 +1133,13 @@ public partial class MainWindow : Window
         if (key == Key.Escape && !ctrl && !alt && !shift && libraryOpen && Keyboard.FocusedElement is not System.Windows.Controls.TextBox) CloseLibrary();
         else if (key == Key.F5 || (ctrl && !alt && shift && key == Key.R))
         {
-            if (shift || ctrl) core?.CallDevToolsProtocolMethodAsync("Page.reload", "{\"ignoreCache\":true}");
-            else core?.Reload();
+            PageReload(fromOrigin: shift || ctrl);
         }
         else if (key == Key.F12) ToggleDevTools();
         else if (ctrl && !alt && key == Key.F4 && live is not null) Close(live);
         else if ((alt && key == Key.D) || key == Key.F6) BeginEditing();
-        else if (key == Key.BrowserBack) { if (core?.CanGoBack == true) core.GoBack(); }
-        else if (key == Key.BrowserForward) { if (core?.CanGoForward == true) core.GoForward(); }
+        else if (key == Key.BrowserBack) PageBack();
+        else if (key == Key.BrowserForward) PageForward();
         else if (ctrl && key is Key.PageDown) Cycle(1);
         else if (ctrl && key is Key.PageUp) Cycle(-1);
         else if (ctrl && !alt && key >= Key.D1 && key <= Key.D9) Jump(key - Key.D1);
@@ -1149,9 +1154,8 @@ public partial class MainWindow : Window
     void Window_PreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
         // The mouse's own back and forward buttons.
-        var core = live?.View?.CoreWebView2;
-        if (e.ChangedButton == MouseButton.XButton1 && core?.CanGoBack == true) { core.GoBack(); e.Handled = true; }
-        if (e.ChangedButton == MouseButton.XButton2 && core?.CanGoForward == true) { core.GoForward(); e.Handled = true; }
+        if (e.ChangedButton == MouseButton.XButton1 && LiveCanGoBack) { PageBack(); e.Handled = true; }
+        if (e.ChangedButton == MouseButton.XButton2 && LiveCanGoForward) { PageForward(); e.Handled = true; }
     }
 
     void Cycle(int by)
@@ -1281,9 +1285,9 @@ public partial class MainWindow : Window
     void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
     void Maximize_Click(object sender, RoutedEventArgs e) =>
         WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
-    void Back_Click(object sender, RoutedEventArgs e) { if (live?.View?.CoreWebView2 is { CanGoBack: true } c) c.GoBack(); }
-    void Forward_Click(object sender, RoutedEventArgs e) { if (live?.View?.CoreWebView2 is { CanGoForward: true } c) c.GoForward(); }
-    void Reload_Click(object sender, RoutedEventArgs e) => live?.View?.CoreWebView2?.Reload();
+    void Back_Click(object sender, RoutedEventArgs e) => PageBack();
+    void Forward_Click(object sender, RoutedEventArgs e) => PageForward();
+    void Reload_Click(object sender, RoutedEventArgs e) => PageReload();
 
     /// <summary>A borderless window maximised spills past the screen by its resize border; take it back.</summary>
     void FitMaximized()

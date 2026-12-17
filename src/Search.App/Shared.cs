@@ -21,6 +21,8 @@ static class Shared
     public static readonly Downloads Downloads = new();
     public static readonly SitePermissions Perms = SitePermissions.Load();
     public static readonly SiteStyles Styles = SiteStyles.Load();
+    /// <summary>Your web engine for each site (Settings › Sites › Web engine).</summary>
+    public static readonly SiteRenderers SiteEngines = SiteRenderers.Load();
     public static readonly Extensions Extensions = Extensions.Load();
     public static readonly Shortcuts Shortcuts = Shortcuts.Load();
     public static readonly PasswordVault Vault = new(Store.File("vault.json"), new DpapiProtector());
