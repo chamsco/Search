@@ -548,14 +548,14 @@ try
     // (buttons go, the pill shrinks and narrows, the strip thins), scrolling up or the pointer at the top brings it back.
     {
         string BarState() => Trace6().Split('\n').LastOrDefault(l => l.Contains("top bar minimised") || l.Contains("top bar full")) is { } l && l.Contains("minimised") ? "minimised" : "full";
-        AutomationElement? PillEl() => Anywhere("https://en.wikipedia.org/wiki/Web_browser") ?? Anywhere("https://en.wikipedia.org/wiki/Frost");
-        double PillWidth() { try { return PillEl()?.BoundingRectangle.Width ?? 0; } catch { return 0; } }
+        // The pill is drawn by a Grid (no automation peer): its drawn width comes from the trace, its words from the PillHost text.
+        double PillWidth() { var m = System.Text.RegularExpressions.Regex.Matches(Trace6(), @"top bar (?:shown|full|minimised) \(pill (\d+) px\)").LastOrDefault(); return m is null ? 0 : double.Parse(m.Groups[1].Value); }
+        AutomationElement? HostEl() { try { var t = Task.Run(() => automation.GetDesktop().FindFirstDescendant(cf => cf.ByAutomationId("PillHost"))); return t.Wait(TimeSpan.FromSeconds(15)) ? t.Result : null; } catch { return null; } }
         var tbMid = new Point(wb2.Right - 300, wb2.Top + wb2.Height / 2);
         Mouse.MoveTo(tbMid); Mouse.Scroll(30); Thread.Sleep(1800);
         var tbShown = Trace6().Contains("top bar shown");
         var tbFullW = PillWidth();
-        var pillEl = PillEl();
-        var tbHasHost = pillEl is not null && Anywhere("en.wikipedia.org") is not null;
+        var tbHasHost = PopupText("PillHost") == "en.wikipedia.org";
         var tbFullShot = Shot("topbar-full");
         Step("A page shows the address over its top: a frosted strip, the site in a centred pill, back, forward and reload at the left",
             tbShown && tbFullW > 280 && tbHasHost && BarState() == "full", $"bar shown: {tbShown}, pill {tbFullW:0} px wide, site in pill: {tbHasHost} · {tbFullShot}");
@@ -564,7 +564,7 @@ try
         var tbMiniState = BarState();
         var tbMiniShot = Shot("topbar-minimised");
         Step("Scrolling down minimises it and keeps it: the pill shrinks and narrows inside a thinner frosted strip",
-            tbMiniState == "minimised" && tbMiniW > 60 && tbMiniW < tbFullW * 0.6 && PillEl() is not null, $"state {tbMiniState}, pill {tbFullW:0} then {tbMiniW:0} px · {tbMiniShot}");
+            tbMiniState == "minimised" && tbMiniW > 60 && tbMiniW < tbFullW * 0.6, $"state {tbMiniState}, pill {tbFullW:0} then {tbMiniW:0} px · {tbMiniShot}");
         Mouse.MoveTo(tbMid); Mouse.Scroll(1); Thread.Sleep(1800);
         var tbUpW = PillWidth();
         var tbUpState = BarState();
@@ -572,7 +572,7 @@ try
         Mouse.MoveTo(tbMid); Mouse.Scroll(-6); Thread.Sleep(1800);
         var tbDownAgain = BarState() == "minimised";
         // The minimised pill is 34 px tall at most, centred in the thin strip: the page's top edge is 17 px above its centre.
-        var tbPr = PillEl()?.BoundingRectangle;
+        var tbPr = HostEl()?.BoundingRectangle;
         var tbPageTop = tbPr is { } r ? (int)(r.Top + r.Height / 2) - 17 : wb2.Top + 8;
         var tbHx = wb2.Right - 150;
         Mouse.MoveTo(new Point(tbHx, tbPageTop + 60)); Thread.Sleep(200);
@@ -582,11 +582,11 @@ try
         var tbHoverState = BarState();
         Step("Minimised, the pointer at the top of the page brings the bar back", tbDownAgain && tbHoverState == "full", $"minimised first: {tbDownAgain}, then {tbHoverState} with the pointer at y {tbHoverAt} · " + Shot("topbar-hover"));
         Mouse.MoveTo(tbMid); Thread.Sleep(1200);
-        if (PillEl() is { } pe) Mouse.Click(CentreOf(pe));
+        if (HostEl() is { } pe) Mouse.Click(CentreOf(pe));
         var tbEditing = Await(() => Trace6().Contains("pill editing"), 4000);
         Thread.Sleep(600);
         Keyboard.Type("https://en.wikipedia.org/wiki/Frost"); Keyboard.Press(VirtualKeyShort.RETURN);
-        var tbWent = Await(() => Anywhere("https://en.wikipedia.org/wiki/Frost") is not null, 15000);
+        var tbWent = Await(() => Trace6().Contains("pill shows https://en.wikipedia.org/wiki/Frost"), 15000);
         Step("Clicking the pill edits the address right there; Enter goes", tbEditing && tbWent, $"editing: {tbEditing}, pill shows the new page: {tbWent} · " + Shot("topbar-edited"));
     }
     for (var k = 0; k < 18; k++) { Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_T); Thread.Sleep(400); Keyboard.Type("about:blank#" + k); Keyboard.Press(VirtualKeyShort.RETURN); Thread.Sleep(500); }

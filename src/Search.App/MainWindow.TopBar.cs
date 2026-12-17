@@ -72,7 +72,7 @@ public partial class MainWindow
         if (TopBarPopup.IsOpen != want)
         {
             TopBarPopup.IsOpen = want;
-            App.Trace($"top bar {(want ? "shown" : "hidden")}");
+            App.Trace($"top bar {(want ? "shown" : "hidden")} (pill {PillSeen():0} px)");
         }
         SendBarState();
     }
@@ -104,6 +104,7 @@ public partial class MainWindow
             path = u.PathAndQuery == "/" ? "" : u.PathAndQuery;
             secure = u.Scheme == "https";
         }
+        if (PillHost.Text != host || PillPath.Text != path) App.Trace($"pill shows {live.Url}");
         PillHost.Text = host;
         PillPath.Text = path;
         PillLock.Text = secure ? "\uE72E" : "\uE7BA";
@@ -111,6 +112,9 @@ public partial class MainWindow
         PillLock.ToolTip = secure ? "Connection is secure" : "Not secure";
         AutomationProperties_SetName(Pill, live.Url);
     }
+
+    /// <summary>The pill's width as drawn (its width times its scale), for the trace the UI test reads: a Grid has no automation peer to measure.</summary>
+    double PillSeen() => Pill.Width * PillScale.ScaleX;
 
     static void AutomationProperties_SetName(DependencyObject o, string name) => System.Windows.Automation.AutomationProperties.SetName(o, name);
 
@@ -147,9 +151,10 @@ public partial class MainWindow
                 case "topbar":
                     if (tab != live || !m.TryGetProperty("p", out var pv) || pv.ValueKind != JsonValueKind.Number) return true;
                     var p = Math.Clamp(pv.GetDouble(), 0, 1);
-                    if ((p == 0 || p == 1) && p != barP) App.Trace($"top bar {(p == 1 ? "minimised" : "full")}");
+                    var turned = (p == 0 || p == 1) && p != barP;
                     barP = p;
                     PaintBar();
+                    if (turned) App.Trace($"top bar {(p == 1 ? "minimised" : "full")} (pill {PillSeen():0} px)");
                     return true;
                 default: return false;
             }
@@ -219,9 +224,9 @@ public partial class MainWindow
     {
         if (live is not { IsBlank: false } t) return;
         try { Clipboard.SetText(t.Url); } catch { return; }
-        BarCopyDoor.Content = "\uE73E"; BarCopyDoor.ToolTip = "Link copied";
+        BarCopyDoor.Content = "\uE73E"; BarCopyDoor.ToolTip = "Address copied";
         var back = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
-        back.Tick += (_, _) => { back.Stop(); BarCopyDoor.Content = "\uE8C8"; BarCopyDoor.ToolTip = "Copy link"; };
+        back.Tick += (_, _) => { back.Stop(); BarCopyDoor.Content = "\uE8C8"; BarCopyDoor.ToolTip = "Copy address"; };
         back.Start();
         App.Trace("link copied");
     }

@@ -895,7 +895,7 @@
         </Grid>
         <StackPanel x:Name="TopBarRight" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Height="56" Margin="0,0,10,0">
           <StackPanel.RenderTransform><TranslateTransform x:Name="TopBarRightSlide" /></StackPanel.RenderTransform>
-          <Button Style="{StaticResource Door}" x:Name="BarCopyDoor" AutomationProperties.AutomationId="BarCopyLink" AutomationProperties.Name="Copy link" Content="&#xE8C8;" Width="30" Height="30" Click="BarCopy_Click" ToolTip="Copy link" />
+          <Button Style="{StaticResource Door}" x:Name="BarCopyDoor" AutomationProperties.AutomationId="BarCopyLink" AutomationProperties.Name="Copy address" Content="&#xE8C8;" Width="30" Height="30" Click="BarCopy_Click" ToolTip="Copy address" />
           <Button Style="{StaticResource Door}" x:Name="BarShotDoor" AutomationProperties.AutomationId="BarScreenshot" AutomationProperties.Name="Screenshot" Content="&#xE722;" Width="30" Height="30" Click="Shot_Click" ToolTip="Screenshot of the page" />
         </StackPanel>
       </Grid>
