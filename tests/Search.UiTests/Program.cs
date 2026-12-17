@@ -1295,6 +1295,9 @@ try
                 if (path == "/update.exe") { ctx.Response.ContentType = "application/octet-stream"; ctx.Response.ContentLength64 = 8 * 65536; var chunk = new byte[65536]; for (var c = 0; c < 8; c++) { ctx.Response.OutputStream.Write(chunk, 0, chunk.Length); ctx.Response.OutputStream.Flush(); Thread.Sleep(500); } ctx.Response.Close(); continue; }
                 if (path == "/linked.crx") { ctx.Response.ContentType = "application/x-chrome-extension"; ctx.Response.OutputStream.Write(linkedCrx, 0, linkedCrx.Length); ctx.Response.Close(); continue; }
                 var html = path switch { "/article" => articlePage, "/styled" => styledPage, "/video" => videoPage, "/feed.xml" => feedXml, "/blog" => "<!doctype html><title>A blog</title><link rel='alternate' type='application/rss+xml' href='/feed.xml'>", "/login" => loginPage, "/signup" => signupPage, "/contact" => contactPage, "/welcome" => "<!doctype html><title>Welcome</title><h1>Welcome</h1>", _ => indexPage };
+                // The address bar floats over the top 56 px of every page (issue #43), as it would over a site's own header;
+                // these small pages start below it so the steps that click their fields reach them.
+                if (html.StartsWith("<!doctype html>")) html = "<!doctype html><style>html{padding-top:64px}</style>" + html["<!doctype html>".Length..];
                 var bytes = System.Text.Encoding.UTF8.GetBytes(html);
                 ctx.Response.ContentType = path == "/feed.xml" ? "application/rss+xml; charset=utf-8" : "text/html; charset=utf-8";
                 ctx.Response.OutputStream.Write(bytes, 0, bytes.Length);
