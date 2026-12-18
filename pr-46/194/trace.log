@@ -1,0 +1,36 @@
+[23:49:31.356] ask switch shown
+[23:49:31.420] stage shows 1 page(s) in Personal, live https://example.org/
+[23:49:31.425] space Personal open
+[23:49:31.427] ball still: animations are off
+[23:49:31.691] stage check: 1 visible (native 1) in Personal, live https://example.org/: https://example.org/
+[23:49:40.656] bookmarked 5 tab(s) in Personal tabs, 18 Dec
+[23:49:42.125] history exported: 1 page(s) to Search history 2026-12-18.csv
+[23:49:44.526] window on top on
+[23:49:49.358] window on top off
+[23:49:55.130] close below 3 tab(s)
+[23:49:58.957] close above 1 tab(s)
+[23:49:59.012] stage shows 1 page(s) in Personal, live https://example.com/
+[23:49:59.144] stage check: 1 visible (native 1) in Personal, live https://example.com/: https://example.com/
+[23:50:01.551] stage shows 0 page(s) in Personal, live blank
+[23:50:01.575] mode pill 28 tall in a field row of 28
+[23:50:01.653] stage check: 0 visible (native 0) in Personal, live blank: 
+[23:50:03.383] stage shows 1 page(s) in Personal, live http://localhost:5999/
+[23:50:03.488] stage check: 1 visible (native 1) in Personal, live http://localhost:5999/: http://localhost:5999/
+[23:50:03.699] error page shown for http://localhost:5999/: Unknown
+[23:50:04.636] error page shown for http://localhost:5999/: ConnectionAborted
+[23:50:04.926] stage shows 0 page(s) in Personal, live blank
+[23:50:04.956] error page shown for http://localhost:5999/: Unknown
+[23:50:05.005] stage check: 0 visible (native 0) in Personal, live blank: 
+[23:50:06.909] stage shows 1 page(s) in Personal, live https://github.com/chamsco/Search/archive/refs/heads/main.zip
+[23:50:07.010] stage check: 1 visible (native 1) in Personal, live https://github.com/chamsco/Search/archive/refs/heads/main.zip: https://github.com/chamsco/Search/archive/refs/heads/main.zip
+[23:50:07.371] error page shown for about:blank: ConnectionAborted
+[23:50:17.137] stage shows 0 page(s) in Personal, live blank
+[23:50:17.185] stage check: 0 visible (native 0) in Personal, live blank: 
+[23:50:19.171] stage shows 1 page(s) in Personal, live https://github.com/chamsco/Search/archive/refs/heads/main.zip
+[23:50:19.255] stage check: 1 visible (native 1) in Personal, live https://github.com/chamsco/Search/archive/refs/heads/main.zip: https://github.com/chamsco/Search/archive/refs/heads/main.zip
+[23:50:19.412] download again asked: Search-main (1).zip
+[23:50:19.459] error page shown for about:blank: ConnectionAborted
+[23:50:19.916] download again answer: 2
+[23:50:23.676] stage shows 0 page(s) in Work, live blank
+[23:50:23.680] space Work open
+[23:50:23.732] stage check: 0 visible (native 0) in Work, live blank: 
