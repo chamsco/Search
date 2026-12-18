@@ -49,6 +49,8 @@ table { border-collapse: collapse; width: 100%; } td { padding: 7px 12px; border
 </section>
 <section id="appearance"><h1>Appearance</h1><p class="sub">Light, dark, or whatever Windows is doing.</p>
   <div class="group"><div class="line"><div class="label">Look</div><div class="seg" id="look"><button data-v="Light">Light</button><button data-v="Dark">Dark</button><button data-v="System">System</button></div></div>
+  <div class="line"><div class="label">Theme<small>Tints the whole window; also on the new tab's corner button</small></div><select id="themePreset"><option>Ask</option><option>Ink</option><option>Paper</option><option>Sage</option><option>Dusk</option><option>Rose</option><option>Ember</option><option>Mono</option></select></div>
+  <div class="line"><div class="label">Accent colour<small>Your own colour over the theme. Clear it to use the theme's</small></div><div><input type="color" id="accent"> <button id="clearAccent">Clear</button></div></div>
   <div class="line"><div class="label">New tab background<small class="path" id="bgName">None</small></div><div><button id="chooseBackground">Choose…</button> <button id="clearBackground" style="display:none">Remove</button></div></div>
   <div class="line"><div class="label">Show the bookmarks bar<small>Ctrl+Alt+B toggles it too</small></div><div class="switch" id="bookmarksBar"></div></div></div>
 </section>
@@ -182,6 +184,9 @@ let customTimer; document.getElementById('custom').oninput = e => { clearTimeout
 document.querySelectorAll('#look button').forEach(b => b.onclick = () => { set('look', b.dataset.v); mark(b.dataset.v); });
 function mark(v) { document.querySelectorAll('#look button').forEach(x => x.classList.toggle('on', x.dataset.v === v)); }
 document.getElementById('chooseFolder').onclick = () => host.send('settings.chooseFolder');
+document.getElementById('themePreset').onchange = e => { set('themePreset', e.target.value); };
+document.getElementById('accent').onchange = e => set('accent', e.target.value);
+document.getElementById('clearAccent').onclick = () => set('accent', '');
 document.getElementById('chooseBackground').onclick = () => host.send('settings.chooseBackground');
 document.getElementById('clearBackground').onclick = () => host.send('settings.clearBackground');
 document.getElementById('defaultBrowser').onclick = () => host.send('settings.defaultBrowser');
@@ -247,6 +252,7 @@ host.on('settings', m => {
   document.getElementById('askLine').style.display = m.askOn ? '' : 'none';
   document.getElementById('engine').value = m.engine; document.getElementById('custom').value = m.customEngine || '';
   document.getElementById('customLine').style.display = m.engine === 'Custom' ? '' : 'none';
+  document.getElementById('themePreset').value = m.themePreset || 'Ask'; document.getElementById('accent').value = m.accent || '#808080'; document.getElementById('clearAccent').style.display = m.accent ? '' : 'none';
   document.getElementById('bgName').textContent = m.newTabBackground || 'None'; document.getElementById('clearBackground').style.display = m.newTabBackground ? '' : 'none';
   document.getElementById('dlpath').textContent = m.downloadFolder; mark(m.look);
   document.getElementById('aboutLine').textContent = `Search for Windows ${m.version} · Chromium ${m.engineVersion}`;

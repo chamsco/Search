@@ -9,14 +9,15 @@ namespace Search.App;
 /// Fabric Kit's Ripple (fabrickit.org/docs/ripple), drawn natively. Two creases chase each other across the
 /// ball: dots bunch into a fold and spread out behind it, lit on one side and shaded on the other. Each dot
 /// is on or off; brightness comes from how many are on, through an 8×8 ordered pattern fixed to the surface,
-/// so the pattern turns with the ball. It takes the page's ink (grey in the light look, as Ripple does).
+/// so the pattern turns with the ball. It takes the theme's ink and tint; unlit dots are left out, so there is no disc around it.
 /// </summary>
 public sealed class RippleOrb : FrameworkElement
 {
     // Ripple's numbers for "thinking": one fold, one chasing it, at pace 0.85, the ball turning at 0.26 rad/s.
     const double Radius = 0.43, Angle = 0.55, Pace = 0.85, Spin = 0.26, Tilt = 0.4, Lap = 3.2;
     static readonly double Ax = Math.Cos(Angle), Ay = Math.Sin(Angle);
-    static readonly (double X, double Y, double Z) Light = Norm(-0.4, -0.45, 0.8);
+    // Lit from above and a little to the left, so the top is bright and the underside thins to a sparse halftone.
+    static readonly (double X, double Y, double Z) Light = Norm(-0.35, -0.7, 0.6);
     static readonly double[] Bayer = MakeBayer();
 
     (double X, double Y, double Z, double Th)[] dots = [];
@@ -29,14 +30,6 @@ public sealed class RippleOrb : FrameworkElement
 
     /// <summary>Held still: animations are off. One frame is drawn and kept.</summary>
     public bool Still { get; set; }
-
-    /// <summary>Over the new tab's background picture: the ball sits on a soft disc of the page's ground so its dots read on any picture.</summary>
-    public bool OnPicture
-    {
-        get => onPicture;
-        set { if (onPicture == value) return; onPicture = value; InvalidateVisual(); }
-    }
-    bool onPicture;
 
     /// <summary>Animation speed, 1 is normal.</summary>
     public double Speed { get; set; } = 1;
@@ -71,9 +64,10 @@ public sealed class RippleOrb : FrameworkElement
     }
 
     /// <summary>How many dots for a ball this many pixels across: denser when small, as Ripple tunes it.</summary>
+    /// Past 64 px the dots stay a coarse halftone (bigger dots, fewer of them), as the new tab's mark wants.
     static int DotsFor(double size) => size <= 32 ? (int)Math.Round(size * size * 1.6)
         : size <= 64 ? (int)Math.Round(size * size * 0.6)
-        : Math.Min(6400, (int)Math.Round(size * size * 0.42));
+        : Math.Min(6400, (int)Math.Round(size * size * 0.25));
 
     /// <summary>A Fibonacci sphere; each dot's threshold from its longitude and latitude, so it stays with the dot.</summary>
     static (double, double, double, double)[] Sphere(int n)
@@ -142,36 +136,30 @@ public sealed class RippleOrb : FrameworkElement
         if (n != dotsFor) { dots = Sphere(n); dotsFor = n; }
         Paint(px, size, dpi.DpiScaleX);
         bitmap.WritePixels(new Int32Rect(0, 0, px, px), pixels, px * 4, 0);
-        if (onPicture && TryFindResource("Ground.Color") is Color ground)
-        {
-            // Solid under the ball, fading out just past its edge.
-            var disc = new RadialGradientBrush(new GradientStopCollection
-            {
-                new(Color.FromArgb(200, ground.R, ground.G, ground.B), 0),
-                new(Color.FromArgb(170, ground.R, ground.G, ground.B), 0.78),
-                new(Color.FromArgb(0, ground.R, ground.G, ground.B), 1),
-            });
-            disc.Freeze();
-            dc.DrawEllipse(disc, null, new Point(ActualWidth / 2, ActualHeight / 2), size * 0.6, size * 0.6);
-        }
         dc.DrawImage(bitmap, new Rect((ActualWidth - size) / 2, (ActualHeight - size) / 2, size, size));
     }
 
-    /// <summary>The dots' colour: the page's ink in the dark look; Ripple's grey (#737373) in the light one.</summary>
+    /// <summary>
+    /// The dots' colour follows the theme: the page's ink in a dark window, Ripple's grey (#737373) in a light one,
+    /// each leaning toward the theme's tint so the orb sits in the same colour as the window around it.
+    /// </summary>
     Color Ink()
     {
         var ink = TryFindResource("Ink.Color") is Color c ? c : Colors.Black;
         var dark = ink.R + ink.G + ink.B > 3 * 128;
-        return dark ? ink : Color.FromRgb(0x73, 0x73, 0x73);
+        var baseColour = dark ? ink : Color.FromRgb(0x73, 0x73, 0x73);
+        if (Palette.Tint is not { } t) return baseColour;
+        var lean = dark ? 0.16 : 0.30;
+        byte M(byte a, byte b) => (byte)Math.Round(a * (1 - lean) + b * lean);
+        return Color.FromRgb(M(baseColour.R, t.R), M(baseColour.G, t.G), M(baseColour.B, t.B));
     }
 
     void Paint(int px, double size, double scale)
     {
         Array.Clear(pixels);
         var ink = Ink();
-        var offAlpha = size <= 32 ? 0.08 : 0.13;
         var spacing = size * Radius * Math.Sqrt(4 * Math.PI / dots.Length);
-        var r = Math.Max(0.45 / scale, spacing * 0.27) * scale; // in device pixels
+        var r = Math.Max(0.45 / scale, spacing * 0.28) * scale; // in device pixels
         var c = px / 2.0;
         var big = size * Radius * scale;
         var (sinS, cosS) = Math.SinCos(spin);
@@ -199,11 +187,13 @@ public sealed class RippleOrb : FrameworkElement
             }
             var (nx, ny, nz) = Norm(x2 - Ax * slope * 1.3, y2 - Ay * slope * 1.3, z2);
             var lit = Math.Max(0, nx * Light.X + ny * Light.Y + nz * Light.Z) * (0.45 + 0.55 * Math.Pow(z2, 0.7));
-            lit = Math.Min(0.98, lit * 1.02 + lift * 1.2);
+            // A floor of light keeps the underside's sparse dots, so the ball stays round against the ground.
+            lit = Math.Min(0.98, Math.Max(lit * 1.02 + lift * 1.2, 0.2 * Math.Sqrt(z2)));
             x2 += Ax * pull;
             y2 += Ay * pull;
             var k = 1 + lift;
-            Dot(px, c + x2 * big * k, c + y2 * big * k, r, ink, lit > th ? 0.82 : offAlpha);
+            // Only the lit dots are drawn: an unlit one would ring the ball with a faint disc (the halo).
+            if (lit > th) Dot(px, c + x2 * big * k, c + y2 * big * k, r, ink, 0.9);
         }
     }
 

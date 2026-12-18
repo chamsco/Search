@@ -137,6 +137,7 @@ public partial class MainWindow
             JumpLabel.FontSize, Brushes.Black, VisualTreeHelper.GetDpi(JumpLabel).PixelsPerDip).WidthIncludingTrailingWhitespace) + 1;
         var toWidth = open ? full : 0;
         var toMargin = new Thickness(open ? 6 : 0, 0, 0, 0);
+        if (open) App.Trace("jump pill opened"); // traced on both paths: with animations off (as on the CI runner) the label opens at once
         if (instant || !Moves)
         {
             JumpLabel.BeginAnimation(WidthProperty, null); JumpLabel.BeginAnimation(OpacityProperty, null); JumpLabel.BeginAnimation(MarginProperty, null);
@@ -151,7 +152,6 @@ public partial class MainWindow
         JumpLabel.BeginAnimation(OpacityProperty, open
             ? new DoubleAnimation(1, TimeSpan.FromMilliseconds(160)) { BeginTime = TimeSpan.FromMilliseconds(100) }
             : new DoubleAnimation(0, TimeSpan.FromMilliseconds(90)));
-        if (open) App.Trace("jump pill opened");
     }
 
     void JumpPill_Enter(object sender, MouseEventArgs e) { if (!jumpExpanded) { jumpHover?.Stop(); jumpHover?.Start(); } }

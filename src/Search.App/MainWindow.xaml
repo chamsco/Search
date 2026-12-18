@@ -731,6 +731,9 @@
           <!-- Settings › Appearance › New tab background: a picture or a GIF, filling the card. -->
           <Image x:Name="Backdrop" Stretch="UniformToFill" Visibility="Collapsed" IsHitTestVisible="False"
                  AutomationProperties.AutomationId="NewTabBackground" SizeChanged="Backdrop_SizeChanged" RenderOptions.BitmapScalingMode="HighQuality" />
+          <!-- The theme panel's door: light or dark, a preset, a colour of your own. -->
+          <Button x:Name="ThemeDoor" Style="{StaticResource Door}" Content="&#xE790;" FontSize="14" Width="30" Height="30" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,14,14"
+                  AutomationProperties.AutomationId="ThemeDoor" AutomationProperties.Name="Theme" ToolTip="Theme" Click="ThemeDoor_Click" Panel.ZIndex="1" />
           <Grid HorizontalAlignment="Stretch" VerticalAlignment="Center" MaxWidth="560" Margin="24,0">
             <local:RippleOrb x:Name="Ball" AutomationProperties.AutomationId="RippleOrb" Width="112" Height="112" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,-164,0,0" />
             <Border x:Name="FieldSheet" Style="{StaticResource Sheet}" Padding="22,11,11,11" VerticalAlignment="Top">
@@ -872,5 +875,11 @@
         <ListBox x:Name="InlineOffers" Style="{StaticResource OfferList}" />
       </Border>
     </Popup>
+
+    <!-- A theme change: the old look, wiped away behind a ribbon of dust in the new colour. Over everything WPF draws. -->
+    <Grid x:Name="Wipe" Grid.RowSpan="3" Grid.ColumnSpan="2" IsHitTestVisible="False" Visibility="Collapsed" Panel.ZIndex="100">
+      <Image x:Name="WipeOld" Stretch="Fill" />
+      <Image x:Name="WipeDust" Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+    </Grid>
   </Grid>
 </Window>
