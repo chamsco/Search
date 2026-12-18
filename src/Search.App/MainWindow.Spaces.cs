@@ -144,6 +144,7 @@ public partial class MainWindow
         ApplyWash();
         RebuildStrip();
         SwipeRows(swipe);
+        ApplyLock();
         SaveSoon();
         PostToPages(SpacesMessage(), "spaces");
     }
@@ -290,6 +291,11 @@ public partial class MainWindow
         if (Shared.Book.Profiles.Count > 1) menu.Items.Add(new Separator());
         Add("Move Left", () => Shared.Book.Move(s.Id, -1), mine.IndexOf(s) > 0);
         Add("Move Right", () => Shared.Book.Move(s.Id, 1), mine.IndexOf(s) < mine.Count - 1);
+        menu.Items.Add(new Separator());
+        var lockItem = Add("Lock Space", () => _ = ToggleLock(s));
+        lockItem.IsCheckable = false; lockItem.IsChecked = s.Locked;
+        lockItem.ToolTip = "Hides this space's tabs until you confirm it's you with Windows Hello";
+        if (Shared.Book.Spaces.Any(x => x.Locked)) Add("Lock Spaces Now", LockNow);
         menu.Items.Add(new Separator());
         Add("Delete Space", () =>
         {

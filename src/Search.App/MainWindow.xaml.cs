@@ -68,7 +68,7 @@ public partial class MainWindow : Window
 
         SourceInitialized += (_, _) => { RoundWindowCorners(); AddSystemMenuItems(); };
         StateChanged += (_, _) => FitMaximized();
-        Loaded += async (_, _) => { await StartAsync(open); StartLiveFolders(); WatchVault(); StartExtensionUpdates(); if (Environment.GetEnvironmentVariable("SEARCH_TEST_SHOW_UPDATE") is { Length: > 0 } fake)
+        Loaded += async (_, _) => { await StartAsync(open); ApplyLock(); StartLiveFolders(); WatchVault(); StartExtensionUpdates(); if (Environment.GetEnvironmentVariable("SEARCH_TEST_SHOW_UPDATE") is { Length: > 0 } fake)
                 {
                     found = new Release(new System.Version(9, 9, 9, 0), "v9.9.9", fake == "1" ? "http://localhost:1/none.exe" : fake, "", "## What's new\n- The foot keeps your spaces in the middle\n- Window buttons are smaller and rounded\n- Updates show what changed before you install");
                     stage = UpdateStage.Available; ShowUpdateState();
@@ -329,7 +329,8 @@ public partial class MainWindow : Window
         {
             t.Loading = false;
             if (e.IsSuccess) { t.UpgradedFrom = null; history.Record(core.Source, core.DocumentTitle); }
-            else FallBackFromHttps(t, core, e);
+            else if (t.UpgradedFrom is not null) FallBackFromHttps(t, core, e);
+            else if (ErrorPage.Covers(e)) ShowErrorPage(core, e);
             UpdateDoors();
         };
         core.HistoryChanged += (_, _) => UpdateDoors();
@@ -338,6 +339,7 @@ public partial class MainWindow : Window
             try { t.Icon = await Favicon(core); } catch (Exception e) { App.Log(e); }
         };
         core.NewWindowRequested += (_, e) => OnNewWindow(t, e);
+        core.ContextMenuRequested += (_, e) => AddElsewhereToPageMenu(core, e);
         core.WindowCloseRequested += (_, _) => Close(t);
         // The engine's own processes can fail (a page's renderer, the GPU). Reload what was lost rather than leave a grey card.
         core.ProcessFailed += (_, e) =>
@@ -901,6 +903,7 @@ public partial class MainWindow : Window
         if (Shared.Prefs.Data.LittleLinks && !t.IsPin)
             menu.Items.Add(Item("Open in Small Window", () => { var url = t.Url; Close(t); OpenLittle(url); }, enabled: !t.IsBlank && !t.IsInternal));
         menu.Items.Add(Item("Copy Address", () => Clipboard.SetText(t.Url), "Ctrl+Shift+C", enabled: !t.IsBlank));
+        if (!t.IsBlank && !t.IsInternal && OpenElsewhereMenu(t.Url) is { } elsewhere) menu.Items.Add(elsewhere);
         menu.Items.Add(Item("Copy as Markdown Link", () => Clipboard.SetText($"[{t.Label}]({t.Url})"), enabled: !t.IsBlank));
         menu.Items.Add(Item("Copy Clean Link", () => CopyCleanLink(t), "Ctrl+Alt+Shift+C", enabled: !t.IsBlank));
         menu.Items.Add(Item("Site Information", () => ShowSiteInfo(t), enabled: !t.IsBlank));
@@ -928,6 +931,11 @@ public partial class MainWindow : Window
         menu.Items.Add(Item("Close Tab", () => Close(t), "Ctrl+W"));
         menu.Items.Add(Item("Close Other Tabs", () => { foreach (var o in tabs.Where(o => o != t).ToList()) Close(o); },
             enabled: tabs.Any(o => o != t)));
+        if (!t.IsPin)
+        {
+            menu.Items.Add(Item("Close Tabs Above", () => CloseBeside(t, above: true), enabled: TabsBeside(t, above: true).Count > 0));
+            menu.Items.Add(Item("Close Tabs Below", () => CloseBeside(t, above: false), enabled: TabsBeside(t, above: false).Count > 0));
+        }
     }
 
     /// <summary>The page is let go of, its memory with it; the row stays and loads again when shown.</summary>

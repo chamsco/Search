@@ -40,6 +40,10 @@ public sealed class PrefsData
     public bool HttpsUpgrade { get; set; } = true;
     /// <summary>Where downloads go. Empty: the Downloads folder.</summary>
     public string DownloadFolder { get; set; } = "";
+    /// <summary>Settings › General › Warn before downloading a file again (Search: on by default).</summary>
+    public bool WarnDownloadAgain { get; set; } = true;
+    /// <summary>Settings › General › Show download speed beside a download coming in.</summary>
+    public bool DownloadSpeed { get; set; } = true;
     /// <summary>Settings › General › Start with a fresh window instead of last time's tabs.</summary>
     public bool StartFresh { get; set; }
     public bool ShowAddressOnTab { get; set; }
