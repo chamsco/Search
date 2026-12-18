@@ -368,7 +368,8 @@ try
         if (spot is not null)
         {
             int px = int.Parse(spot.Groups[1].Value), py = int.Parse(spot.Groups[2].Value), pw = int.Parse(spot.Groups[3].Value), ph = int.Parse(spot.Groups[4].Value);
-            Mouse.Click(new Point(px + (int)(pw * 0.36), py + (int)(ph * 0.8)));
+            // Near the square's top: on the runner the panel runs under the taskbar, so its lower part can't be pressed.
+            Mouse.Click(new Point(px + (int)(pw * 0.36), py + (int)(ph * 0.2)));
             picked = Await(() => System.Text.RegularExpressions.Regex.IsMatch(Trace6(), @"theme now Dark Dusk #[0-9A-F]{6}"), 5000);
         }
         Thread.Sleep(1800);
@@ -379,6 +380,8 @@ try
             anyPressed && spot is not null && picked && green,
             $"picker opened {anyPressed}, found {spot?.Value ?? "no"}, accent traced {picked}, ground {accentGround.R},{accentGround.G},{accentGround.B} · {pickShot}");
 
+        // If the panel closed (a press that missed), open it again for Reset.
+        if (Anywhere("Reset theme") is null && window.FindFirstDescendant(cf => cf.ByAutomationId("ThemeDoor")) is { } again) { try { again.Patterns.Invoke.Pattern.Invoke(); } catch { } Thread.Sleep(900); }
         var resetPressed = Press("Reset theme");
         var reset = Await(() => Trace6().Contains("theme now System Ask"), 5000);
         Thread.Sleep(1800);
