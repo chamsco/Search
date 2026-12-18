@@ -50,6 +50,7 @@ public partial class MainWindow
             case "app.library": ToggleLibrary(); break;
             case "app.extensions": ToggleLibrary("extensions"); break;
             case "app.passwords": OpenPage("search://settings/passwords"); break;
+            case "app.little": Little.Open(null, space); break;
 
             case "file.newWindow": NewWindow(); break;
             case "file.newTab": NewTab(); break;

@@ -9,8 +9,7 @@ using Search.Core;
 namespace Search.App;
 
 /// <summary>
-/// Little windows (Little.swift): a page in a small window of its own, which is where a link from another app can go,
-/// with an Open in Search button to bring it into the row. And Peek (Peek.swift): click a link with a key held
+/// Little windows (Little.cs) come into a row here (Adopt). And Peek (Peek.swift): click a link with a key held
 /// and its page opens over this one, to be read and put away or kept as a tab.
 /// </summary>
 public partial class MainWindow
@@ -23,29 +22,50 @@ public partial class MainWindow
     void InitLittle()
     {
         LocationChanged += (_, _) => ClosePeek();
+        Activated += (_, _) => Little.Noticed(this);
+        Closed += (_, _) => Started.TrySetCanceled();
         Stage.SizeChanged += (_, _) => ClosePeek();
         StateChanged += (_, _) => { if (WindowState == WindowState.Minimized) ClosePeek(); };
     }
 
-    /// <summary>The page, as it is, in a window of its own.</summary>
-    public async void OpenLittle(string url)
+    /// <summary>Set once the window's engine and tabs are up: a page from a little window waits for it.</summary>
+    internal TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    internal Space CurrentSpace => space;
+    internal Guid ProfileOf => profileId;
+
+    /// <summary>
+    /// A page from a little window joins the row of a space here. Where the space keeps its sign-ins in the same store,
+    /// the page itself moves in, running (scroll, what was typed, a video playing); otherwise it loads again here.
+    /// </summary>
+    internal async Task Adopt(LittleWindow from, Space target)
     {
-        try
+        await Started.Task;
+        if (target.Id != space.Id && Shared.Book.Spaces.Contains(target)) SwitchSpace(target);
+        var url = from.Address;
+        var title = from.PageTitle;
+        var running = from.View.CoreWebView2 is not null && environment is not null && SpaceBook.StoreName(target) == SpaceBook.StoreName(from.Home) && url.Length > 0;
+        if (!running)
         {
-            var w = await Mini(url, little: true, place: w =>
-            {
-                var area = SystemParameters.WorkArea;
-                w.Width = Math.Min(440, area.Width); w.Height = Math.Min(700, area.Height - 20);
-                w.WindowStartupLocation = WindowStartupLocation.Manual;
-                w.Left = Math.Clamp(Left + Width - w.Width - 24, area.Left, area.Right - w.Width);
-                w.Top = Math.Clamp(Top + 60, area.Top, area.Bottom - w.Height);
-            });
-            if (w is null) return;
-            w.OpenInSearch.Click += (_, _) => { var at = w.View.CoreWebView2?.Source ?? url; w.Close(); Open(at); Activate(); };
-            w.Shut.Click += (_, _) => w.Close();
-            w.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape || (e.Key == Key.W && Keyboard.Modifiers == ModifierKeys.Control)) { w.Close(); e.Handled = true; } };
+            from.Close();
+            if (url.Length > 0) Open(url); else NewTab();
+            App.Trace("little: opened in " + space.Name + " (loaded again)");
+            Activate();
+            return;
         }
-        catch (Exception e) { App.Log(e); }
+        var view = from.Release();
+        from.Close();
+        view.Visibility = Visibility.Hidden;
+        var t = new Tab { Url = url, Title = title, View = view };
+        var navigations = 0;
+        view.CoreWebView2.NavigationStarting += (_, _) => navigations++;
+        tabs.Add(t);
+        Stage.Children.Add(view);
+        await Attach(t, view, navigate: false);
+        try { t.Icon = await Favicon(view.CoreWebView2); } catch { }
+        Select(t);
+        Activate();
+        SaveSoon();
+        _ = Dispatcher.BeginInvoke(async () => { await Task.Delay(2500); App.Trace($"little: moved into {space.Name} running, {navigations} loads since"); });
     }
 
     async Task<MiniWindow?> Mini(string url, bool little, Action<MiniWindow> place)
@@ -77,10 +97,13 @@ public partial class MainWindow
 
     // MARK: - links with keys held
 
+    /// <summary>The click that opens a link in a little window: Alt+Shift, or Alt+Ctrl when Peek has Alt+Shift.</summary>
+    internal static string LittleClick => Shared.Prefs.Data.Peek && Shared.Prefs.Data.PeekClick == "altShift" ? "altCtrl" : "altShift";
+
     string LinkScript()
     {
         var d = Shared.Prefs.Data;
-        var cfg = JsonSerializer.Serialize(new { peek = d.Peek, key = d.PeekClick, split = d.SplitView && d.AltSplit });
+        var cfg = JsonSerializer.Serialize(new { peek = d.Peek, key = d.PeekClick, split = d.SplitView && d.AltSplit, little = d.LittleWindows ? LittleClick : "" });
         return """
         (() => {
           if (window.__searchLinks) { window.__searchLinks = CFG; return; }
@@ -92,6 +115,7 @@ public partial class MainWindow
             const c = window.__searchLinks, s = e.shiftKey, al = e.altKey, ct = e.ctrlKey;
             let type = null;
             if (c.peek && ((c.key === 'shift' && s && !al && !ct) || (c.key === 'altShift' && s && al && !ct) || (c.key === 'altCtrl' && al && ct && !s))) type = 'peek';
+            else if ((c.little === 'altShift' && s && al && !ct) || (c.little === 'altCtrl' && al && ct && !s)) type = 'little';
             else if (c.split && al && !s && !ct) type = 'splitLink';
             if (!type) return;
             e.preventDefault(); e.stopPropagation();
@@ -126,12 +150,13 @@ public partial class MainWindow
             var m = doc.RootElement;
             if (m.ValueKind != JsonValueKind.Object || !m.TryGetProperty("type", out var ty)) return false;
             var type = ty.GetString();
-            if (type is not ("peek" or "splitLink")) return false;
+            if (type is not ("peek" or "splitLink" or "little")) return false;
             if (tab != live || !m.TryGetProperty("url", out var u) || u.GetString() is not { } url) return true;
             if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")) return true;
             var d = Shared.Prefs.Data;
             if (type == "peek" && d.Peek) ShowPeek(uri.AbsoluteUri);
             else if (type == "splitLink" && d.SplitView && d.AltSplit) OpenLinkBeside(uri.AbsoluteUri);
+            else if (type == "little" && d.LittleWindows) Little.Open(uri.AbsoluteUri, Shared.Book.Spaces.FirstOrDefault(x => x.Id == tab.SpaceId) ?? space);
             return true;
         }
         catch (JsonException) { return false; }

@@ -54,12 +54,41 @@ public partial class App : Application
         var first = e.Args.FirstOrDefault(a => !a.StartsWith('-'));
         SyncNow(); // before a window reads its pins: what another PC changed is there from the first frame
         StartSync();
-        var window = new MainWindow(first);
-        MainWindow = window;
+        Tray.Start();
+        Exit += (_, _) => Tray.Stop();
+        // A link from another app, with little windows on, opens in one and nothing else, as on the Mac.
+        if (first is not null && Shared.Prefs.Data.LittleWindows && Uri.TryCreate(first, UriKind.Absolute, out var link) && link.Scheme is "http" or "https")
+        {
+            Trace("little: Search started by a link");
+            Little.Open(link.AbsoluteUri);
+            return;
+        }
+        OpenWindows(first);
+    }
+
+    /// <summary>
+    /// Search's windows on screen: the one there is, brought forward, or, with none open (Search in the tray, or started
+    /// by a link), the windows of last time, as at a launch.
+    /// </summary>
+    public static Search.App.MainWindow OpenWindows(string? open = null)
+    {
+        var all = Current.Windows.OfType<Search.App.MainWindow>().ToList();
+        var shown = all.FirstOrDefault(w => w.IsActive) ?? all.FirstOrDefault();
+        if (shown is not null)
+        {
+            if (shown.WindowState == WindowState.Minimized) shown.WindowState = WindowState.Normal;
+            shown.Activate();
+            if (open is not null) shown.OpenExternal(open);
+            return shown;
+        }
+        var window = new Search.App.MainWindow(open);
+        Current.MainWindow = window;
         window.Show();
+        window.Activate();
         // The other windows that were open last time.
         foreach (var saved in Search.App.MainWindow.Remembered)
-            new MainWindow(null, true, saved.Profile, saved.Id).Show();
+            new Search.App.MainWindow(null, true, saved.Profile, saved.Id).Show();
+        return window;
     }
 
     /// <summary>Folder sync (Settings › General › Sync with your other PCs): a pass at launch, every half minute, when Search comes forward, and a moment after a setting or space changes.</summary>
@@ -106,9 +135,10 @@ public partial class App : Application
     void Reached(string url)
     {
         var window = Windows.OfType<MainWindow>().FirstOrDefault(w => w.IsActive) ?? Windows.OfType<MainWindow>().FirstOrDefault();
-        if (window is null) return;
-        if (url.Length > 0) window.OpenExternal(url);
-        else { if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal; window.Activate(); }
+        if (window is not null && url.Length > 0) { window.OpenExternal(url); return; }
+        // No window (Search in the tray): a link goes to a little window, as from any app; Search itself brings its windows back.
+        if (url.Length > 0 && Shared.Prefs.Data.LittleWindows && Uri.TryCreate(url, UriKind.Absolute, out var link) && link.Scheme is "http" or "https") { Little.Open(link.AbsoluteUri); return; }
+        OpenWindows(url.Length > 0 ? url : null);
     }
 
     /// <summary>A line in trace.log, for finding out what happened on a machine nobody can watch.</summary>

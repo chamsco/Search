@@ -50,6 +50,7 @@ public static class Commands
         new("app.library", "Library", CommandSection.App, K("L", shift: true)),
         new("app.extensions", "Extensions", CommandSection.App, K("E", shift: true)),
         new("app.passwords", "Passwords…", CommandSection.App, null),
+        new("app.little", "New Little Window", CommandSection.App, K("L", alt: true)),
 
         new("file.newWindow", "New Window", CommandSection.File, K("N")),
         new("file.newTab", "New Tab", CommandSection.File, K("T")),
