@@ -38,12 +38,16 @@ jobs:
         run: dotnet test tests/Search.Core.Tests -c Release
       - name: Publish Search.exe
         run: dotnet publish src/Search.App -c Release -r win-x64 --self-contained true -p:Version=${{ env.VERSION }} -o out/win-x64
+      # search-cli beside it, sharing the same runtime files (docs/CLI.md).
+      - name: Publish search-cli.exe
+        run: dotnet publish src/Search.Cli -c Release -r win-x64 --self-contained true -p:Version=${{ env.VERSION }} -o out/win-x64
       - name: Build installer
         run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /DAppVersion=${{ env.VERSION }} installer\Search.iss'
 
       # Runs the real app on this runner's desktop and screenshots each step.
       - name: Try the app
         id: ui
+        timeout-minutes: 60 # a run takes about 20; a hung step once held the runner 6 hours
         continue-on-error: true
         run: dotnet run --project tests/Search.UiTests -c Release -- out/win-x64/Search.exe out/screens
       - uses: actions/upload-artifact@v4

@@ -83,6 +83,8 @@ public sealed class PrefsData
     public bool SiteSearch { get; set; } = true;
     /// <summary>Settings › Sites › Your own style for a site: off until turned on, as on the Mac.</summary>
     public bool SiteStylesOn { get; set; }
+    /// <summary>Settings › General › Let agents control Search: search-cli may read and drive your tabs. Off until turned on.</summary>
+    public bool AgentControl { get; set; }
 }
 
 public sealed class Prefs

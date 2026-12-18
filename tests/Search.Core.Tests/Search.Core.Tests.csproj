@@ -12,5 +12,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Search.Core/Search.Core.csproj" />
+    <ProjectReference Include="../../src/Search.Cli/Search.Cli.csproj" />
   </ItemGroup>
 </Project>
