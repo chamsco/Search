@@ -1,0 +1,21 @@
+[23:24:12.230] tray: icon shown
+[23:24:12.240] little: Ctrl+Alt+L works from anywhere
+[23:24:12.241] little: Search started by a link
+[23:24:12.403] little: shown at 520,40 480x680, 1 open
+[23:24:12.816] little: page started
+[23:24:16.987] ask switch shown
+[23:24:17.001] stage shows 0 page(s) in Personal, live blank
+[23:24:17.003] ball still: animations are off
+[23:24:17.027] mode pill 28 tall in a field row of 28
+[23:24:17.110] little: closed, 0 open
+[23:24:17.218] stage shows 1 page(s) in Personal, live https://example.com/?cold-start
+[23:24:17.271] stage check: 1 visible (native 1) in Personal, live https://example.com/?cold-start: https://example.com/?cold-start
+[23:24:17.272] stage check: 1 visible (native 1) in Personal, live https://example.com/?cold-start: https://example.com/?cold-start
+[23:24:19.720] little: moved into Personal running, 0 loads since
+[23:24:27.566] little: key from anywhere
+[23:24:27.585] little: shown at 520,40 480x680, 1 open
+[23:24:27.653] little: page started
+[23:24:35.266] little: shown at 492,40 480x680, 2 open
+[23:24:35.329] little: page started
+[23:24:45.425] little: left alone, closed
+[23:24:45.429] little: closed, 1 open
