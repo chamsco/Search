@@ -2001,7 +2001,8 @@ try
     File.WriteAllText(Path.Combine(data, "shortcuts.json"), "{\"bookmarks.allTabs\":\"Ctrl+Alt+Shift+B\",\"history.export\":\"Ctrl+Alt+Shift+H\",\"view.onTop\":\"Ctrl+Alt+Shift+O\",\"spaces.lockNow\":\"Ctrl+Alt+Shift+U\"}");
     app = Launch();
     window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
-    window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Maximized);
+    // Not maximised: on the runner's 1024x768 screen a maximised window's foot (the space buttons) lies under the taskbar.
+    try { window.Patterns.Transform.Pattern.Move(0, 0); window.Patterns.Transform.Pattern.Resize(1020, 700); } catch { }
     Thread.Sleep(8000);
     int TabsInSession() { try { using var d = System.Text.Json.JsonDocument.Parse(SessionText()); return d.RootElement.GetProperty("tabs").GetArrayLength(); } catch { return -1; } }
     string LastTrace(string what) => Trace6().Split('\n').LastOrDefault(l => l.Contains(what))?.Trim() ?? "";
