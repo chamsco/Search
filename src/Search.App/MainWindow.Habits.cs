@@ -58,8 +58,8 @@ public partial class MainWindow
         var name = Ask("Bookmark All Tabs", $"Save {pages.Count} tab{(pages.Count == 1 ? "" : "s")} in a new folder named:", $"{space.Name} tabs, {DateTime.Now:d MMM}");
         if (name is null) return;
         var folder = Marks.AddFolder(name);
-        foreach (var t in pages) Marks.Add(t.Url, t.Label, folder.Id);
-        App.Trace($"bookmarked {pages.Count} tab(s) in {folder.Name}");
+        var added = Marks.AddAll(pages.Select(t => (t.Url, t.Label)), folder.Id);
+        App.Trace($"bookmarked {added} tab(s) in {folder.Name}");
     }
 
     /// <summary>A one-line question in a small window of its own; null when cancelled.</summary>

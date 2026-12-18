@@ -2030,9 +2030,14 @@ try
     Keyboard.TypeSimultaneously(VirtualKeyShort.ALT, VirtualKeyShort.SPACE); Thread.Sleep(900);
     var sysItem = MenuEntry("Keep Window on Top");
     var sysShot = Shot("keep-on-top-menu");
-    Press(sysItem); Thread.Sleep(700);
+    // The window menu is Win32's own and UIA doesn't always list its items: ours is its last item, so Up (which wraps to the foot) then Enter picks it.
+    var viaKeys = sysItem is null;
+    if (sysItem is not null) Press(sysItem);
+    else { Keyboard.Press(VirtualKeyShort.UP); Keyboard.Release(VirtualKeyShort.UP); Thread.Sleep(250); Keyboard.Press(VirtualKeyShort.RETURN); Keyboard.Release(VirtualKeyShort.RETURN); }
+    Thread.Sleep(700);
     var offAgain = LastTrace("window on top").EndsWith("off");
-    Step("Keep Window on Top: its key puts the window above others; the window menu has it too and turns it off again", onTop && sysItem is not null && offAgain, $"on: {onTop}, in window menu: {sysItem is not null}, off again: {offAgain} · {sysShot}");
+    if (!offAgain) { Keyboard.Press(VirtualKeyShort.ESCAPE); Keyboard.Release(VirtualKeyShort.ESCAPE); Thread.Sleep(300); } // never leave the menu's modal loop open for the steps after
+    Step("Keep Window on Top: its key puts the window above others; the window menu has it too and turns it off again", onTop && offAgain, $"on: {onTop}, menu item {(viaKeys ? "picked by keyboard (not in the UIA tree)" : "found in UIA")}, off again: {offAgain} · {sysShot}");
 
     // Open in Another Browser: the tab's menu lists the browsers Windows has.
     var rowsA = RowPoints();
