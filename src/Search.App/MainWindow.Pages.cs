@@ -199,6 +199,7 @@ public partial class MainWindow
                 case "profile.rename": if (G("id") is Guid pr) Shared.Book.RenameProfile(pr, S("name")); break;
                 case "profile.delete": if (G("id") is Guid pd) Shared.Book.DeleteProfile(pd); break;
                 case "profile.open": if (G("id") is Guid po) OpenProfile(po); break;
+                case "palette": Send(core, PaletteMessage()); break;
                 case "settings.set": SetSetting(S("key"), m.GetProperty("value")); break;
                 case "settings.chooseFolder":
                     var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Where downloads go", InitialDirectory = Shared.Prefs.EffectiveDownloadFolder };
@@ -401,6 +402,17 @@ public partial class MainWindow
     {
         try { await core.AddScriptToExecuteOnDocumentCreatedAsync(ScrollbarScript.Source); }
         catch (Exception e) { App.Log(e); }
+    }
+
+    /// <summary>The window's colours for our own pages, so Settings, History and the rest wear the theme's tint too.</summary>
+    static object PaletteMessage()
+    {
+        var r = Application.Current.Resources;
+        string Hex(string key) => r[key + ".Color"] is Color c ? $"#{c.R:X2}{c.G:X2}{c.B:X2}" : "";
+        var colours = new Dictionary<string, string>();
+        foreach (var key in new[] { "Ground", "Ink", "Muted", "Faint", "Hairline", "Wash", "Hover", "Frame" })
+            if (Hex(key) is { Length: > 0 } h) colours[key.ToLowerInvariant()] = h;
+        return new { type = "palette", colours };
     }
 
     void ApplyColorScheme(CoreWebView2 core)

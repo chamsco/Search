@@ -220,13 +220,14 @@ public partial class MainWindow
         pickerBox.Clip = new RectangleGeometry(new Rect(0, 0, W, H), 10, 10);
         AutomationProperties.SetAutomationId(pickerBox, "ThemePicker");
         // Borders have no UIA peer: tell where the square is, for the test that presses in it.
-        pickerBox.Loaded += (_, _) =>
+        // After the popup has moved to fit its new height, not before.
+        pickerBox.Loaded += (_, _) => Dispatcher.BeginInvoke(() =>
         {
             if (pickerBox is null || PresentationSource.FromVisual(pickerBox) is null) return;
             var at = pickerBox.PointToScreen(new Point(0, 0));
             var far = pickerBox.PointToScreen(new Point(W, H));
             App.Trace($"theme picker at {at.X:0},{at.Y:0},{far.X - at.X:0},{far.Y - at.Y:0}");
-        };
+        }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
 
         var hexBox = new TextBox { Text = accent.Length > 0 ? accent.ToUpperInvariant() : "", FontSize = 12, BorderThickness = new Thickness(0), Background = Brushes.Transparent, VerticalContentAlignment = VerticalAlignment.Center };
         hexBox.SetResourceReference(ForegroundProperty, "Ink");
@@ -300,6 +301,7 @@ public partial class MainWindow
     void ThemeApplied()
     {
         Ball.InvalidateVisual();
+        PostToPages(PaletteMessage());
         if (themePopup?.IsOpen == true) FillThemePanel();
         if (wipeFrom is { } old)
         {
