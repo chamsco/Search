@@ -87,7 +87,8 @@ public partial class MainWindow : Window
         InitLittle();
         InitBackdrop();
         LocationChanged += (_, _) => InlinePopup.IsOpen = false;
-        Deactivated += (_, _) => InlinePopup.IsOpen = false;
+        Deactivated += (_, _) => { if (!pillEditing) InlinePopup.IsOpen = false; };
+        InitTopBar();
     }
 
     // MARK: - start and session
@@ -240,6 +241,7 @@ public partial class MainWindow : Window
         App.Trace($"stage shows {Stage.Children.OfType<WebView2>().Count(v => v.Visibility == Visibility.Visible)} page(s) in {space.Name}, live {(live.IsBlank ? "blank" : live.Url)}");
         Dispatcher.BeginInvoke(TraceStage, DispatcherPriority.ApplicationIdle);
         UpdateDoors();
+        Dispatcher.BeginInvoke(PlaceTopBar, DispatcherPriority.Loaded);
     }
 
     /// <summary>What is really on screen once things settle: pages WPF shows, and page windows Windows shows.</summary>
@@ -290,6 +292,7 @@ public partial class MainWindow : Window
         core.Settings.AreDevToolsEnabled = true;
         ApplyColorScheme(core);
         await InstallScrollbars(core);
+        await InstallTopBar(core);
         core.SetVirtualHostNameToFolderMapping(PagesHost, PagesDir, CoreWebView2HostResourceAccessKind.Allow);
         core.WebMessageReceived += (_, e) => OnPageMessage(t, core, e);
         core.DownloadStarting += OnDownloadStarting;
@@ -347,7 +350,7 @@ public partial class MainWindow : Window
             if (e.ProcessFailedKind is CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.RenderProcessUnresponsive)
                 try { core.Reload(); } catch (Exception ex) { App.Log(ex); }
         };
-        core.ContainsFullScreenElementChanged += (_, _) => FullScreen(core.ContainsFullScreenElement);
+        core.ContainsFullScreenElementChanged += (_, _) => { FullScreen(core.ContainsFullScreenElement); OnPageFullScreen(t, core); };
 
         if (t == live) RoundLiveView();
         if (navigate && !t.IsBlank) core.Navigate(NavTarget(t.Url));
@@ -507,7 +510,9 @@ public partial class MainWindow : Window
         var core = live?.View?.CoreWebView2;
         BackDoor.IsEnabled = TopBackDoor.IsEnabled = core?.CanGoBack ?? false;
         ForwardDoor.IsEnabled = TopForwardDoor.IsEnabled = core?.CanGoForward ?? false;
-        ReloadDoor.IsEnabled = TopReloadDoor.IsEnabled = core is not null && live is { IsBlank: false };
+        ReloadDoor.IsEnabled = TopReloadDoor.IsEnabled = BarReloadDoor.IsEnabled = core is not null && live is { IsBlank: false };
+        BarBackDoor.IsEnabled = BackDoor.IsEnabled; BarForwardDoor.IsEnabled = ForwardDoor.IsEnabled;
+        FillPill();
         RefreshPageBar();
     }
 
@@ -725,6 +730,7 @@ public partial class MainWindow : Window
     {
         if (live is null) return;
         if (live.IsBlank) { BlankField.Focus(); BlankField.SelectAll(); return; }
+        if (BeginPillEditing()) return;
         live.Editing = true;
         Dispatcher.BeginInvoke(() =>
         {
@@ -744,6 +750,7 @@ public partial class MainWindow : Window
     {
         InlinePopup.IsOpen = false;
         asking?.Cancel();
+        EndPillEditing();
         foreach (var t in Ordered()) t.Editing = false;
         inlineField = null;
         renaming = null;
