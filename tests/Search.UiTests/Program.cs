@@ -567,6 +567,9 @@ try
     if (tabScroll is not null)
     {
         int Count(string what) => Trace6().Split('\n').Count(l => l.Contains(what));
+        // 18 tabs only just overflow the list at 1024x768: a dozen more, so the tab you are on can scroll fully out of sight.
+        for (var k = 20; k < 32; k++) { Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_T); Thread.Sleep(400); Keyboard.Type("about:blank#" + k); Keyboard.Press(VirtualKeyShort.RETURN); Thread.Sleep(500); }
+        Thread.Sleep(800);
         var hiddenBefore = Count("jump pill hidden");
         Mouse.MoveTo(new Point(tabScroll.BoundingRectangle.Left + 60, tabScroll.BoundingRectangle.Top + tabScroll.BoundingRectangle.Height / 2)); Thread.Sleep(200);
         Mouse.Scroll(15); Thread.Sleep(700);
@@ -595,7 +598,7 @@ try
         var lastPill = Trace6().Split('\n').LastOrDefault(l => l.Contains("jump pill"))?.Trim() ?? "";
         Step("A new tab while the list is scrolled away: the list follows it to the end, and no pill is left behind",
             shownAgain && Count("list follows the live tab") > followsBefore && !lastPill.Contains("shown"), $"pill back after scrolling away: {shownAgain}, last pill line: {lastPill} · " + Shot("jump-pill-new-tab"));
-        Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_W); Thread.Sleep(250);
+        for (var k = 0; k < 13; k++) { Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_W); Thread.Sleep(250); }
     }
     for (var k = 0; k < 19; k++) { Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_W); Thread.Sleep(250); }
     ToSpace(1);
