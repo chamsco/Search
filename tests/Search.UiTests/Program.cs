@@ -1446,7 +1446,7 @@ try
     if (OnPage("Email address") is { } emailBox) { Mouse.Click(CentreOf(emailBox)); }
     var offerFill = Await(() => Anywhere("Sign in to localhost") is not null, 15000);
     var fillShot = Shot("password-fill-card");
-    ClickCard("Fill");
+    ClickCardAway("Fill", "Sign in to localhost"); // a press that is lost would leave the card up, and every card after it waits behind it
     var filled = Await(() => OnPage("f:ana@example.com:16") is not null || window!.FindAllDescendants().Any(el => { try { return el.Name == "f:ana@example.com:16"; } catch { return false; } }), 8000);
     Step("Back on the sign-in: the caret in the box offers the kept account; Fill puts the name and password in through the field's own setter", offerFill && filled, $"card: {offerFill}, page title shows both filled: {filled} · {fillShot}");
 
