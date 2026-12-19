@@ -48,8 +48,8 @@ Application Launch()
     psi.Environment["SEARCH_NO_UPDATES"] = "1";
     psi.Environment["SEARCH_SNAP"] = "1";
     psi.Environment["SEARCH_TEST_TRUST_LOCALHOST"] = "1";
-    // The runner has Windows' animations off, which holds a GIF still; this lets the background step see it play.
-    psi.Environment["SEARCH_TEST_PLAY_GIFS"] = "1";
+    // The runner has Windows' animations off, which holds the orb, a GIF and the theme wipe still; this lets the steps see them move.
+    psi.Environment["SEARCH_TEST_MOTION"] = "1";
     if (showUpdate is not null) psi.Environment["SEARCH_TEST_SHOW_UPDATE"] = showUpdate;
     if (importLocal is not null) psi.Environment["SEARCH_IMPORT_LOCALAPPDATA"] = importLocal;
     if (importRoaming is not null) psi.Environment["SEARCH_IMPORT_APPDATA"] = importRoaming;
@@ -313,6 +313,84 @@ try
         Thread.Sleep(1200);
         Step("Remove takes the background away: the empty tab is plain again and the copy in the data folder is deleted", bgRemoved && bgGone && filesGone,
             $"remove found {remove is not null}, bgRemoved {bgRemoved}, bgGone {bgGone}, file deleted {filesGone} · {goneShot}");
+    }
+
+    {
+        // The theme panel on the empty tab's corner: Dark, then Dusk, wipes the window into a purple-dark look behind a ribbon of dust;
+        // any colour from the picker becomes the accent; Reset brings back Auto and Ask for the steps that follow.
+        Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_T);
+        Thread.Sleep(1500);
+        var door = window.FindFirstDescendant(cf => cf.ByAutomationId("ThemeDoor"));
+        // The maximised window runs under the runner's taskbar, where the corner door sits: press it through UIA, not the mouse.
+        if (door is not null) { try { door.Patterns.Invoke.Pattern.Invoke(); } catch { Mouse.Click(CentreOf(door)); } }
+        var panelUp = Await(() => Trace6().Contains("theme panel opened"), 5000);
+        Thread.Sleep(700);
+        var panelShot = Shot("theme-panel");
+        bool Press(string name)
+        {
+            for (var i = 0; i < 3; i++)
+            {
+                if (Anywhere(name) is { } el)
+                {
+                    try { el.Patterns.Invoke.Pattern.Invoke(); } catch { Mouse.Click(CentreOf(el)); }
+                    Thread.Sleep(400);
+                    return true;
+                }
+                Thread.Sleep(800);
+            }
+            return false;
+        }
+        var darkPressed = Press("Look Dark");
+        Thread.Sleep(1800);
+        var duskPressed = Press("Theme Dusk");
+        Thread.Sleep(450);
+        var wipeShot = Shot("theme-wipe-dust");
+        var wiped = Await(() => Trace6().Contains("theme wipe started"), 4000) && Await(() => Trace6().Contains("theme wipe done"), 6000);
+        Thread.Sleep(600);
+        // The page's ground, away from the orb and field: dark, and leaning purple (more blue than red, more red than green).
+        // A point of the page's own ground: left of the field, well inside the card and clear of the panel.
+        var fieldBox = window.FindFirstDescendant(cf => cf.ByAutomationId("Dictate"))?.BoundingRectangle ?? window.BoundingRectangle;
+        var shell = window.BoundingRectangle;
+        Color Ground() { using var bmp = new Bitmap(1, 1); using (var g = Graphics.FromImage(bmp)) g.CopyFromScreen(new Point((int)shell.Left + 232 + 60, (int)fieldBox.Top + 120), Point.Empty, new Size(1, 1)); return bmp.GetPixel(0, 0); }
+        var duskGround = Ground();
+        var purple = duskGround.R < 80 && duskGround.B > duskGround.G + 6 && duskGround.B > duskGround.R;
+        var duskShot = Shot("theme-dusk");
+        Step("Theme panel on the new tab: Dark then Dusk tints the window purple-dark, wiped in behind a ribbon of dust",
+            panelUp && darkPressed && duskPressed && wiped && purple && Trace6().Contains("theme now Dark Dusk"),
+            $"panel {panelUp}, dark {darkPressed}, dusk {duskPressed}, wipe ran {wiped}, ground {duskGround.R},{duskGround.G},{duskGround.B} purple {purple} · {panelShot} · {wipeShot} · {duskShot}");
+
+        // Any colour: the picker, a press in its green part, and the accent follows with its hex.
+        var anyPressed = Press("Any colour");
+        Thread.Sleep(800);
+        // The picker's square has no UIA peer; the app traces where it is on screen.
+        var spot = System.Text.RegularExpressions.Regex.Matches(Trace6(), @"theme picker at (-?\d+),(-?\d+),(\d+),(\d+)").LastOrDefault();
+        var picked = false;
+        if (spot is not null)
+        {
+            int px = int.Parse(spot.Groups[1].Value), py = int.Parse(spot.Groups[2].Value), pw = int.Parse(spot.Groups[3].Value), ph = int.Parse(spot.Groups[4].Value);
+            // Near the square's top: on the runner the panel runs under the taskbar, so its lower part can't be pressed.
+            Mouse.Click(new Point(px + (int)(pw * 0.36), py + (int)(ph * 0.2)));
+            picked = Await(() => System.Text.RegularExpressions.Regex.IsMatch(Trace6(), @"theme now Dark Dusk #[0-9A-F]{6}"), 5000);
+        }
+        Thread.Sleep(1800);
+        var accentGround = Ground();
+        var green = accentGround.G > accentGround.R + 4 && accentGround.G > accentGround.B;
+        var pickShot = Shot("theme-any-colour");
+        Step("The panel's colour picker: a press in its green sets the accent (with its hex) and the window leans green",
+            anyPressed && spot is not null && picked && green,
+            $"picker opened {anyPressed}, found {spot?.Value ?? "no"}, accent traced {picked}, ground {accentGround.R},{accentGround.G},{accentGround.B} · {pickShot}");
+
+        // If the panel closed (a press that missed), open it again for Reset.
+        if (Anywhere("Reset theme") is null && window.FindFirstDescendant(cf => cf.ByAutomationId("ThemeDoor")) is { } again) { try { again.Patterns.Invoke.Pattern.Invoke(); } catch { } Thread.Sleep(900); }
+        var resetPressed = Press("Reset theme");
+        var reset = Await(() => Trace6().Contains("theme now System Ask"), 5000);
+        Thread.Sleep(1800);
+        Keyboard.Press(VirtualKeyShort.ESCAPE); Keyboard.Release(VirtualKeyShort.ESCAPE);
+        Thread.Sleep(500);
+        var resetShot = Shot("theme-reset");
+        Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_W);
+        Thread.Sleep(1200);
+        Step("Reset in the theme panel: back to Auto and the plain Ask theme", resetPressed && reset, $"reset {resetPressed}, traced {reset} · {resetShot}");
     }
 
     Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_T);

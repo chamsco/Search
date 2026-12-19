@@ -21,6 +21,13 @@ public static class Palette
 
     public static bool IsDark { get; private set; }
 
+    /// <summary>The theme panel's choice: a preset and an accent of your own (Themes). Set before Apply.</summary>
+    public static string Preset { get; set; } = "Ask";
+    public static string Accent { get; set; } = "";
+
+    /// <summary>The tint in force, for what draws itself (the orb, the sweep). Null: neutral.</summary>
+    public static Color? Tint { get; private set; }
+
     public static bool SystemIsDark()
     {
         try
@@ -35,18 +42,29 @@ public static class Palette
     {
         var dark = look switch { Look.Dark => true, Look.Light => false, _ => SystemIsDark() };
         IsDark = dark;
-        Color P(double l, double d) => White(dark ? d : l);
+        var preset = Search.Core.Themes.Find(Preset);
+        var tint = Search.Core.Themes.Tint(Preset, Accent);
+        Tint = tint is { } tc ? Color.FromRgb(tc.R, tc.G, tc.B) : null;
+        // How far each grey leans toward the tint: grounds most, lines a little less, the ink only a touch.
+        double Lean(double light, double darkAmount) => (dark ? darkAmount : light) * (preset.Warm && !dark ? 1.6 : 1);
+        Color T(double l, double d, double lean)
+        {
+            var g = dark ? d : l;
+            if (preset.Mono) g = dark ? Math.Max(0, (g - 0.11) * 1.1) : Math.Min(1, g + (1 - g) * 0.35);
+            var (r0, g0, b0) = Search.Core.Themes.Mix(g, tint, lean);
+            return Color.FromRgb(r0, g0, b0);
+        }
         void Set(string key, Color c) { var b = new SolidColorBrush(c); b.Freeze(); r[key] = b; r[key + ".Color"] = c; }
 
-        Set("Ground", P(1.0, 0.11));
-        Set("Ink", P(0.09, 0.93));
-        Set("Muted", P(0.55, 0.58));
-        Set("Faint", P(0.83, 0.32));
-        Set("Hairline", P(0.91, 0.20));
-        Set("Wash", P(0.937, 0.175));
-        Set("Hover", P(0.965, 0.15));
-        Set("Frame", P(0.955, 0.075));
-        Set("Card.Deep", P(0.925, 0.085));
+        Set("Ground", T(1.0, 0.11, Lean(0.05, 0.13)));
+        Set("Ink", preset.Mono ? White(dark ? 1.0 : 0.0) : T(0.09, 0.93, Lean(0.10, 0.06)));
+        Set("Muted", T(0.55, 0.58, Lean(0.12, 0.10)));
+        Set("Faint", T(0.83, 0.32, Lean(0.10, 0.12)));
+        Set("Hairline", T(0.91, 0.20, Lean(0.08, 0.12)));
+        Set("Wash", T(0.937, 0.175, Lean(0.08, 0.14)));
+        Set("Hover", T(0.965, 0.15, Lean(0.07, 0.14)));
+        Set("Frame", T(0.955, 0.075, Lean(0.09, 0.16)));
+        Set("Card.Deep", T(0.925, 0.085, Lean(0.09, 0.15)));
         Set("Safe", dark ? Color.FromRgb(74, 222, 128) : Color.FromRgb(20, 128, 61));
         Set("Unsafe", dark ? Color.FromRgb(250, 191, 36) : Color.FromRgb(181, 84, 10));
 
