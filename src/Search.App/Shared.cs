@@ -9,6 +9,10 @@ static class Shared
     static readonly Dictionary<Guid, History> histories = [];
     static readonly Dictionary<Guid, Bookmarks> bookmarks = [];
     static readonly Dictionary<Guid, Archive> archives = [];
+    static readonly Dictionary<Guid, Trove> troves = [];
+    /// <summary>A profile's own Trove: what it kept, under topics.</summary>
+    public static Trove TroveOf(Guid profile) =>
+        troves.TryGetValue(profile, out var t) ? t : troves[profile] = Trove.Load(Trove.FileFor(profile));
     public static Archive ArchiveOf(Guid profile) =>
         archives.TryGetValue(profile, out var a) ? a : archives[profile] = Archive.Load(Archive.FileFor(profile));
 

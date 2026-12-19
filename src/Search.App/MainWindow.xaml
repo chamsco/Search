@@ -19,6 +19,27 @@
     <local:SuggestionIcon x:Key="OfferIcon" />
     <local:VisibleUnless x:Key="Hidden" />
 
+    <!-- A row of the Trove's hover stack: a picture, a title, its topic and when. -->
+    <Style x:Key="TroveRow" TargetType="Button">
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="B" Background="{DynamicResource Ground}" BorderBrush="{DynamicResource Hairline}" BorderThickness="0.5" CornerRadius="14" Padding="{TemplateBinding Padding}">
+              <Border.Effect><DropShadowEffect Color="Black" Opacity="0.10" BlurRadius="12" ShadowDepth="2" Direction="270" /></Border.Effect>
+              <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Stretch" />
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="B" Property="Background" Value="{DynamicResource Row.Hover}" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
     <!-- A door: the column's quiet glyph buttons (back, forward, reload, the window's own). -->
     <Style x:Key="Door" TargetType="Button">
       <Setter Property="Width" Value="26" />
@@ -564,7 +585,7 @@
         <Button Style="{StaticResource Door}" x:Name="TopUpdateDoor" AutomationProperties.AutomationId="TopUpdate" AutomationProperties.Name="Update" Click="TopUpdate_Click" MouseEnter="Update_Enter" MouseLeave="Update_Leave" Visibility="Collapsed" />
         <Button Style="{StaticResource Door}" x:Name="TopSettingsDoor" AutomationProperties.AutomationId="TopSettings" AutomationProperties.Name="Settings" Content="&#xE713;" ToolTip="Settings (Ctrl+,)" Click="FootSettings_Click" />
         <Grid>
-          <Button Style="{StaticResource Door}" x:Name="TopLibraryDoor" AutomationProperties.AutomationId="TopLibraryDoor" AutomationProperties.Name="Library" Content="&#xE8F1;" ToolTip="Library (Ctrl+Shift+L)" Click="LibraryDoor_Click" />
+          <Button Style="{StaticResource Door}" x:Name="TopLibraryDoor" AutomationProperties.AutomationId="TopLibraryDoor" AutomationProperties.Name="Trove" ToolTip="Trove (Ctrl+Shift+L)" Click="LibraryDoor_Click" />
           <Ellipse x:Name="TopLibraryBadge" Width="7" Height="7" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,4,0" Visibility="Collapsed" IsHitTestVisible="False" Fill="{DynamicResource Ink}" />
         </Grid>
 
@@ -608,8 +629,19 @@
       <Grid x:Name="SideFoot" DockPanel.Dock="Bottom" Margin="10,0,10,8" Height="36">
         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
         <Grid VerticalAlignment="Center">
-          <Button Style="{StaticResource Door}" x:Name="LibraryDoor" AutomationProperties.AutomationId="LibraryDoor" AutomationProperties.Name="Library" Content="&#xE8F1;" ToolTip="Library: spaces, history, downloads, bookmarks (Ctrl+Shift+L)" Click="LibraryDoor_Click" RenderTransformOrigin="0.5,0.5">
-            <Button.RenderTransform><RotateTransform x:Name="LibraryTilt" /></Button.RenderTransform>
+          <!-- The Trove lights up under the pointer: a soft glow behind the door. -->
+          <Ellipse x:Name="TroveGlow" Width="34" Height="34" Margin="-4" IsHitTestVisible="False" Opacity="0">
+            <Ellipse.Fill>
+              <RadialGradientBrush>
+                <GradientStop Color="#55FFFFFF" Offset="0" />
+                <GradientStop Color="#22FFFFFF" Offset="0.55" />
+                <GradientStop Color="#00FFFFFF" Offset="1" />
+              </RadialGradientBrush>
+            </Ellipse.Fill>
+            <Ellipse.Effect><BlurEffect Radius="6" /></Ellipse.Effect>
+          </Ellipse>
+          <Button Style="{StaticResource Door}" x:Name="LibraryDoor" AutomationProperties.AutomationId="LibraryDoor" AutomationProperties.Name="Trove" ToolTip="Trove: what you saved, spaces, history, downloads (Ctrl+Shift+L)" Click="LibraryDoor_Click" RenderTransformOrigin="0.5,0.5">
+            <Button.RenderTransform><TranslateTransform x:Name="LibraryHop" /></Button.RenderTransform>
           </Button>
           <Ellipse x:Name="LibraryBadge" Width="7" Height="7" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,4,0" Visibility="Collapsed" IsHitTestVisible="False" Fill="{DynamicResource Ink}">
             <Ellipse.RenderTransform><TranslateTransform x:Name="LibraryBadgeDrop" /></Ellipse.RenderTransform>
@@ -682,6 +714,8 @@
           <TextBlock x:Name="JumpArrow" Text="&#xE70D;" FontFamily="{StaticResource Glyphs}" FontSize="10" Foreground="{DynamicResource Ink}" VerticalAlignment="Center" Margin="6,0,0,0" />
         </StackPanel>
       </Button>
+      <!-- Hovering the Trove's door: the four newest things rise over the bottom of the tabs (Zen's library stack). -->
+      <StackPanel x:Name="TroveStack" AutomationProperties.AutomationId="TroveStack" VerticalAlignment="Bottom" Margin="8,0,8,4" Visibility="Collapsed" Background="Transparent" />
       </Grid>
     </DockPanel>
 

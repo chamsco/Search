@@ -50,8 +50,14 @@ public sealed class PrefsData
     public double SideWidth { get; set; } = 232;
     /// <summary>Settings › Tabs › Spaces: off until turned on, as on the Mac; until then there is one space and nothing about it shows.</summary>
     public bool SpacesOn { get; set; } = true;
-    /// <summary>The Library section last shown in the column.</summary>
-    public string LibrarySection { get; set; } = "spaces";
+    /// <summary>The Trove section last shown in the column (the Trove was the Library).</summary>
+    public string LibrarySection { get; set; } = "trove";
+    /// <summary>The Trove › Sorting: "rules" sorts on this PC; "gemini" asks Google's Gemini (the key is kept protected, not here).</summary>
+    public string TroveSorter { get; set; } = "rules";
+    /// <summary>The Gemini model asked when sorting with Gemini.</summary>
+    public string TroveModel { get; set; } = "gemini-flash-latest";
+    /// <summary>Finished downloads and screenshots go to the Trove by themselves.</summary>
+    public bool TroveCatch { get; set; } = true;
     /// <summary>Settings › Tabs › Layout: the column of tabs at the side, or a strip along the top.</summary>
     public TabsLayout Layout { get; set; } = TabsLayout.Sidebar;
     /// <summary>Settings › Tabs › Pins as rows instead of squares.</summary>

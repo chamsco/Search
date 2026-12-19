@@ -115,6 +115,7 @@ public partial class MainWindow
                 case "spaces.new": NewSpacePopup(libraryOpen ? LibraryRail : Side); break;
                 case "spaces.on": Shared.Prefs.Update(d => d.SpacesOn = true); RebuildStrip(); Send(core, SpacesMessage()); break;
 
+                case var tv when tv.StartsWith("trove.", StringComparison.Ordinal): TroveMessageHandled(tv, m.Clone(), core); break;
                 case "archive.get": Send(core, ArchiveMessage()); break;
                 case "archive.open": if (G("id") is Guid ao && Shared.ArchiveOf(profileId).Items.FirstOrDefault(i => i.Id == ao) is { } kept) { Open(kept.Url); Shared.ArchiveOf(profileId).Remove(ao); } break;
                 case "archive.remove": if (G("id") is Guid ar) Shared.ArchiveOf(profileId).Remove(ar); break;
@@ -453,7 +454,10 @@ public partial class MainWindow
         e.Handled = true; // ours is the list; the engine's own bubble stays away
         var path = Downloads.UniquePath(Shared.Prefs.EffectiveDownloadFolder, Path.GetFileName(e.ResultFilePath));
         e.ResultFilePath = path;
-        Shared.Downloads.Begin(e.DownloadOperation, path);
+        var op = e.DownloadOperation;
+        Shared.Downloads.Begin(op, path);
+        var from = op.Uri;
+        op.StateChanged += (_, _) => { if (op.State == CoreWebView2DownloadState.Completed) Dispatcher.BeginInvoke(() => KeepFile(path, from)); };
         if (IsActive || live?.View?.CoreWebView2 == sender)
         {
             DownloadsPopup.PlacementTarget = TopLayout ? TopLibraryDoor : LibraryDoor;
