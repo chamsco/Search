@@ -11,13 +11,14 @@ using Search.Core;
 namespace Search.App;
 
 /// <summary>
-/// The Library (Zen's, ZenLibrary.mjs): the column widens, a rail of sections runs down its left and the chosen
+/// The Trove (was the Library; Zen's ZenLibrary.mjs, named as in Rainbow): the column widens, a rail of sections runs down its left and the chosen
 /// section fills the rest. The sections are our own pages (search.internal), shown here instead of in a tab.
 /// </summary>
 public partial class MainWindow
 {
     static readonly (string Id, string Name, string Glyph, string Page)[] LibrarySections =
     [
+        ("trove", "Trove", "\uE8F1", "trove.html"),
         ("spaces", "Spaces", "", "spaces.html"),
         ("history", "History", "", "history.html"),
         ("downloads", "Downloads", "", "downloads.html"),
@@ -72,22 +73,13 @@ public partial class MainWindow
             railWashes[id] = wash;
             LibraryRail.Children.Add(wash);
         }
-        // The icon tilts on hover and comes back, as Zen's sprite plays and reverses.
-        LibraryDoor.MouseEnter += (_, _) => Tilt(-10);
-        LibraryDoor.MouseLeave += (_, _) => Tilt(0);
-    }
-
-    void Tilt(double to)
-    {
-        if (!Moves) return;
-        LibraryTilt.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(to, TimeSpan.FromMilliseconds(280)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
     }
 
     void OpenLibrary(string? section = null)
     {
         BuildLibrary();
         var want = section ?? Shared.Prefs.Data.LibrarySection;
-        if (LibrarySections.All(x => x.Id != want)) want = "spaces";
+        if (LibrarySections.All(x => x.Id != want)) want = "trove";
         // The column must be there: with it hidden or the tabs along the top, the section opens as a page instead.
         if (Side.Visibility != Visibility.Visible || TopLayout)
         {
