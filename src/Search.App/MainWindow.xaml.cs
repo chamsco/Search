@@ -62,6 +62,7 @@ public partial class MainWindow : Window
         InitPages();
         RegisterWindow();
         StartIdleSweep();
+        BuildTroveDoor();
         SourceInitialized += (_, _) => RestorePlacement();
         saveSoon = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         saveSoon.Tick += (_, _) => { saveSoon.Stop(); SaveNow(); };
@@ -81,7 +82,7 @@ public partial class MainWindow : Window
         Shared.Downloads.Changed += OnDownloadsChanged;
         Closed += (_, _) => { Shared.Prefs.Changed -= ApplyPrefs; Shared.Perms.Changed -= OnPermsChanged; Shared.Styles.Changed -= OnStylesChanged; Marks.Changed -= OnBookmarksChanged; Shared.Downloads.Changed -= OnDownloadsChanged; };
         PreviewKeyDown += Window_PreviewKeyDown;
-        Loaded += (_, _) => { Ball.Still = !Moves; if (!Moves) App.Trace("ball still: animations are off"); SetMode(false); };
+        Loaded += (_, _) => { Ball.Still = !(Moves || TestMotion); if (Ball.Still) App.Trace("ball still: animations are off"); SetMode(false); };
         PreviewMouseDown += Window_PreviewMouseDown;
         Stage.SizeChanged += (_, _) => RoundLiveView();
         InitLittle();
@@ -290,12 +291,16 @@ public partial class MainWindow : Window
         view.GotKeyboardFocus += (a, b) => Focused(a, b);
         core.Settings.IsStatusBarEnabled = true;
         core.Settings.AreDevToolsEnabled = true;
+        // Search offers its own kept sign-ins and card (MainWindow.Passwords): the engine's own dropdown of typed entries would open over the field, beside ours, and take the first click.
+        core.Settings.IsGeneralAutofillEnabled = false;
+        core.Settings.IsPasswordAutosaveEnabled = false;
         ApplyColorScheme(core);
         await InstallScrollbars(core);
         await InstallTopBar(core);
         core.SetVirtualHostNameToFolderMapping(PagesHost, PagesDir, CoreWebView2HostResourceAccessKind.Allow);
         core.WebMessageReceived += (_, e) => OnPageMessage(t, core, e);
         core.DownloadStarting += OnDownloadStarting;
+        core.ContextMenuRequested += (_, e) => AddTroveMenu(t, core, e);
         core.PermissionRequested += (_, e) => OnPermission(e);
         core.NotificationReceived += (_, e) => OnNotification(t, e);
         core.ClientCertificateRequested += (_, e) => OnClientCertificate(e);
@@ -919,6 +924,7 @@ public partial class MainWindow : Window
         var manage = new MenuItem { Header = "Manage Extensions" }; manage.Click += (_, _) => ToggleLibrary("extensions"); exts.Items.Add(manage);
         menu.Items.Add(exts);
         menu.Items.Add(Item(Marks.Contains(t.Url) ? "Edit Bookmark" : "Bookmark This Page", () => { if (t != live) Select(t); AddBookmark(); }, "Ctrl+Shift+B", enabled: isPage));
+        menu.Items.Add(Item("Save to Trove", () => _ = KeepPage(t), "Ctrl+Alt+Shift+S", enabled: isPage));
         menu.Items.Add(Item("Take Screenshot", () => { if (t != live) Select(t); Shot_Click(this, new RoutedEventArgs()); }, enabled: isPage));
         menu.Items.Add(Item("Share", () => { if (t != live) Select(t); Share_Click(this, new RoutedEventArgs()); }, enabled: isPage));
         menu.Items.Add(Item("Style This Site", () => OpenPage("search://settings/sites"), enabled: isPage));

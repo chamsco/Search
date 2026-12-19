@@ -18,6 +18,8 @@ A Windows port of [Search](https://github.com/driceroland/search), the browser f
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the feature-parity list in [docs/PARITY.md](docs/PARITY.md).
 
+**For coding agents:** `search-cli` drives the running Search from a terminal (snapshot refs, click, fill, read, screenshot). Turn on Settings › General › Let agents control Search, then see [docs/CLI.md](docs/CLI.md).
+
 ## Build
 
 Requires the .NET 8 SDK. On Windows:
