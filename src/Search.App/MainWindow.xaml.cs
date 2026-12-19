@@ -288,6 +288,9 @@ public partial class MainWindow : Window
         view.GotKeyboardFocus += (a, b) => Focused(a, b);
         core.Settings.IsStatusBarEnabled = true;
         core.Settings.AreDevToolsEnabled = true;
+        // Search offers its own kept sign-ins and card (MainWindow.Passwords): the engine's own dropdown of typed entries would open over the field, beside ours, and take the first click.
+        core.Settings.IsGeneralAutofillEnabled = false;
+        core.Settings.IsPasswordAutosaveEnabled = false;
         ApplyColorScheme(core);
         await InstallScrollbars(core);
         core.SetVirtualHostNameToFolderMapping(PagesHost, PagesDir, CoreWebView2HostResourceAccessKind.Allow);

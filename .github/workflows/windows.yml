@@ -44,6 +44,7 @@ jobs:
       # Runs the real app on this runner's desktop and screenshots each step.
       - name: Try the app
         id: ui
+        timeout-minutes: 60 # a run takes about 20; a hung step once held the runner 6 hours
         continue-on-error: true
         run: dotnet run --project tests/Search.UiTests -c Release -- out/win-x64/Search.exe out/screens
       - uses: actions/upload-artifact@v4
