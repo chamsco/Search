@@ -29,6 +29,10 @@
     <Content Include="Pages\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The page side of search-cli, installed into a page on demand. -->
+    <EmbeddedResource Include="AgentScript.js" LogicalName="Search.App.AgentScript.js" />
+  </ItemGroup>
+  <ItemGroup>
     <Resource Include="Assets\Search.png" />
     <Resource Include="Assets\Search.ico" />
   </ItemGroup>

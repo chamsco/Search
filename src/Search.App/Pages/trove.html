@@ -1,0 +1,122 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Trove</title><link rel="stylesheet" href="common.css">
+<style>
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+.chip { height: 26px; padding: 0 10px; border-radius: 13px; font-size: 12px; background: var(--wash); }
+.chip.on { background: var(--ink); color: var(--ground); }
+.chip i { font-style: normal; color: var(--muted); margin-left: 5px; }
+.chip.on i { color: inherit; opacity: .7; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+.tc { position: relative; border: 1px solid var(--hairline); border-radius: 14px; background: var(--ground); overflow: hidden; display: flex; flex-direction: column;
+  transition: transform .22s cubic-bezier(.22,1,.36,1), box-shadow .22s; animation: rise .32s cubic-bezier(.22,1,.36,1) both; }
+.tc:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,.10); }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+.tc .pic { height: 96px; background: var(--wash) top center/cover no-repeat; border-bottom: 1px solid var(--hairline); display: grid; place-items: center; font: 22px "Segoe Fluent Icons","Segoe MDL2 Assets"; color: var(--muted); }
+.tc .pic.note { height: auto; min-height: 72px; padding: 12px 12px 4px; font: italic 13px/1.4 "Segoe UI Variable Text","Segoe UI"; color: var(--ink); display: block; background: var(--hover); }
+.tc .body { padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.tc .t { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: default; }
+.tc .u { color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tc .foot { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
+.tc .topic { height: 22px; padding: 0 8px; border-radius: 11px; font-size: 11.5px; background: var(--wash); max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tc .by { color: var(--muted); font-size: 11px; flex: 1; }
+.tc .acts { position: absolute; top: 6px; right: 6px; display: none; gap: 2px; background: var(--ground); border-radius: 8px; padding: 2px; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+.tc:hover .acts { display: flex; }
+.pick { position: absolute; z-index: 5; background: var(--ground); border: 1px solid var(--hairline); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.14); padding: 4px; max-height: 260px; overflow: auto; min-width: 160px; }
+.pick button { display: block; width: 100%; text-align: left; height: 28px; background: transparent; }
+.pick button:hover { background: var(--hover); }
+.pick input { width: 100%; height: 28px; margin-top: 4px; }
+.sorting .seg { margin-top: 4px; }
+.sorting .hint { color: var(--muted); font-size: 12px; margin: 6px 0 0; }
+.sorting .err { color: var(--danger); font-size: 12px; }
+.keyrow { display: flex; gap: 6px; margin-top: 8px; } .keyrow input { flex: 1; }
+@media (prefers-reduced-motion: reduce) { .tc, .tc:hover { animation: none; transition: none; transform: none; } }
+</style></head>
+<body><div class="page">
+  <h1>Trove</h1><p class="sub">What you saved, sorted into topics. Right-click a link, an image, some words or a page and choose Save to Trove.</p>
+  <div class="toolbar"><input id="q" class="grow" type="search" placeholder="Search your Trove" autocomplete="off" aria-label="Search your Trove"></div>
+  <div class="toolbar"><input id="note" class="grow" type="text" placeholder="Write a note to keep…" autocomplete="off" aria-label="Write a note"><button id="addNote">Keep</button></div>
+  <div class="chips" id="chips"></div>
+  <div class="grid" id="grid"></div>
+
+  <div class="h2">Sorting</div>
+  <div class="group sorting">
+    <div class="line"><div class="label">Who sorts what you keep<small id="sortHint"></small>
+      <div class="seg" id="seg"><button data-s="rules" aria-label="Sort on this PC">On this PC</button><button data-s="gemini" aria-label="Sort with Gemini">Gemini</button></div>
+      <div id="gem" hidden>
+        <div class="keyrow"><input id="key" type="password" placeholder="Gemini API key" autocomplete="off" aria-label="Gemini API key"><button id="saveKey">Save key</button><button id="forget" class="quiet" hidden>Forget key</button></div>
+        <div class="keyrow"><input id="model" type="text" aria-label="Gemini model" placeholder="gemini-flash-latest"></div>
+        <p class="hint">Gemini gets each thing's kind, title, address and up to 600 characters of its text, never the file or picture itself. The key is kept protected for your Windows account.</p>
+        <p class="err" id="err"></p>
+      </div>
+    </div></div>
+    <div class="line"><div class="label">Keep downloads and screenshots<small>Finished downloads and screenshots go into the Trove by themselves.</small></div><span class="switch" id="catch" role="switch" aria-label="Keep downloads and screenshots"></span></div>
+    <div class="line"><div class="label">Sort everything again<small>Topics you chose yourself stay as they are.</small></div><button id="resort">Sort again</button></div>
+  </div>
+</div>
+<script src="bridge.js"></script>
+<script>
+let data = { items: [], topics: [] }, filter = '', topic = null;
+const $ = id => document.getElementById(id);
+const thumbs = {};
+const glyph = { link: '\uE71B', image: '\uEB9F', file: '\uE8A5', screenshot: '\uE722', note: '\uE70B' };
+const by = { rules: 'sorted here', gemini: 'sorted by Gemini', you: 'your topic' };
+const sub = i => i.kind === 'file' || i.kind === 'screenshot' ? (i.path.split(/[\\/]/).pop() || hostOf(i.url)) : hostOf(i.url);
+$('q').addEventListener('input', e => { filter = e.target.value.toLowerCase(); draw(); });
+$('addNote').onclick = () => { const t = $('note').value.trim(); if (t) { host.send('trove.note', { text: t }); $('note').value = ''; } };
+$('note').addEventListener('keydown', e => { if (e.key === 'Enter') $('addNote').click(); });
+$('seg').onclick = e => { const b = e.target.closest('button'); if (b) host.send('trove.sorter', { sorter: b.dataset.s, model: $('model').value }); };
+$('saveKey').onclick = () => { if ($('key').value.trim()) { host.send('trove.key', { key: $('key').value }); $('key').value = ''; toast('Key saved'); } };
+$('forget').onclick = () => host.send('trove.forgetKey');
+$('model').addEventListener('change', () => host.send('trove.sorter', { sorter: data.sorter, model: $('model').value }));
+$('catch').onclick = () => host.send('trove.sorter', { sorter: data.sorter, catch: !data.catchFiles });
+$('resort').onclick = () => { host.send('trove.resort'); toast('Sorting again'); };
+host.on('trove', m => { data = m; drawSettings(); draw(); });
+host.on('trove.thumb', m => { thumbs[m.id] = m.src; const el = document.querySelector(`.tc[data-id="${m.id}"] .pic`); if (el) { el.style.backgroundImage = `url("${m.src}")`; el.textContent = ''; } });
+function drawSettings() {
+  for (const b of $('seg').children) b.classList.toggle('on', b.dataset.s === data.sorter);
+  $('gem').hidden = data.sorter !== 'gemini';
+  $('model').value = data.model || '';
+  $('forget').hidden = !data.hasKey;
+  $('key').placeholder = data.hasKey ? 'A key is saved. Paste another to replace it.' : 'Gemini API key';
+  $('err').textContent = data.sorter === 'gemini' ? (!data.hasKey ? 'Add a key to sort with Gemini. Until then, sorting stays on this PC.' : (data.keyError || '')) : '';
+  $('sortHint').textContent = data.sorter === 'gemini' ? 'Gemini picks the topic; the rules on this PC pick one first, and stay if Gemini can\'t be reached.' : 'Rules on this PC pick the topic from the kind of thing, its words and its site. Nothing leaves the PC.';
+  $('catch').classList.toggle('on', !!data.catchFiles);
+}
+function draw() {
+  const counts = {};
+  for (const i of data.items) counts[i.topic] = (counts[i.topic] || 0) + 1;
+  const used = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
+  if (topic && !counts[topic]) topic = null;
+  $('chips').innerHTML = [`<button class="chip${topic ? '' : ' on'}" data-t="">All<i>${data.items.length}</i></button>`,
+    ...used.map(t => `<button class="chip${t === topic ? ' on' : ''}" data-t="${esc(t)}">${esc(t)}<i>${counts[t]}</i></button>`)].join('');
+  const shown = data.items.filter(i => (!topic || i.topic === topic) && (!filter || [i.title, i.url, i.text, i.topic, i.path].join(' ').toLowerCase().includes(filter)));
+  if (!shown.length) { $('grid').innerHTML = `<div class="empty" style="grid-column:1/-1">${filter || topic ? 'Nothing matches.' : 'Nothing saved yet. Right-click a link, an image or a page and choose Save to Trove.'}</div>`; return; }
+  $('grid').innerHTML = shown.map((i, n) => `<div class="tc" data-id="${i.id}" style="animation-delay:${Math.min(n, 12) * 18}ms">
+    ${i.kind === 'note' ? `<div class="pic note">${esc(i.text)}</div>` : `<div class="pic" ${thumbs[i.id] ? `style="background-image:url('${thumbs[i.id]}')"` : ''}>${thumbs[i.id] ? '' : glyph[i.kind]}</div>`}
+    <div class="body"><span class="t" title="${esc(i.title)}">${esc(i.title || sub(i))}</span><span class="u">${esc(sub(i))}</span>
+      <div class="foot"><button class="topic" data-topic="1" aria-label="Topic: ${esc(i.topic)}">${esc(i.topic)}</button><span class="by">${by[i.by] || ''}</span></div></div>
+    <span class="acts">${i.path ? '<button class="icon" title="Show in folder" data-show="1">&#xE838;</button>' : ''}<button class="icon" title="Remove" aria-label="Remove ${esc(i.title)}" data-del="1">&#xE711;</button></span></div>`).join('');
+  for (const i of shown) if (i.thumb && !thumbs[i.id]) host.send('trove.thumb', { id: i.id });
+}
+$('chips').onclick = e => { const b = e.target.closest('.chip'); if (b) { topic = b.dataset.t || null; draw(); } };
+$('grid').addEventListener('click', e => {
+  const card = e.target.closest('.tc'); if (!card) return;
+  const id = card.dataset.id;
+  if (e.target.closest('[data-del]')) host.send('trove.remove', { id });
+  else if (e.target.closest('[data-show]')) host.send('trove.show', { id });
+  else if (e.target.closest('[data-topic]')) pickTopic(e.target.closest('[data-topic]'), id);
+  else host.send('trove.open', { id });
+});
+function pickTopic(anchor, id) {
+  document.querySelector('.pick')?.remove();
+  const p = document.createElement('div'); p.className = 'pick';
+  p.innerHTML = data.topics.map(t => `<button data-t="${esc(t)}">${esc(t)}</button>`).join('') + '<input type="text" placeholder="New topic" aria-label="New topic">';
+  const r = anchor.getBoundingClientRect();
+  p.style.left = Math.min(r.left, innerWidth - 180) + scrollX + 'px'; p.style.top = r.bottom + 4 + scrollY + 'px';
+  document.body.appendChild(p);
+  const done = t => { if (t) host.send('trove.topic', { id, topic: t }); p.remove(); };
+  p.onclick = e => { const b = e.target.closest('button'); if (b) done(b.dataset.t); };
+  p.querySelector('input').addEventListener('keydown', e => { if (e.key === 'Enter') done(e.target.value.trim()); if (e.key === 'Escape') p.remove(); });
+  setTimeout(() => document.addEventListener('click', function off(e) { if (!p.contains(e.target)) { p.remove(); document.removeEventListener('click', off); } }), 0);
+}
+host.send('trove.get');
+</script></body></html>
