@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Search.Cli</RootNamespace>
+    <!-- The command agents type. Kept in one place with ControlWire.Command for the public rename. -->
+    <AssemblyName>search-cli</AssemblyName>
+    <Version>1.0.19</Version>
+    <Product>Search</Product>
+    <Description>Drive the running Search from the command line (docs/CLI.md).</Description>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Search.Core.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Search.Core/Search.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The agent skill ships inside the program, so an agent reads the version that matches the command it runs. -->
+    <EmbeddedResource Include="skill/SKILL.md" LogicalName="skill/SKILL.md" />
+  </ItemGroup>
+</Project>

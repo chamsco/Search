@@ -116,6 +116,7 @@ public partial class MainWindow
                 case "spaces.new": NewSpacePopup(libraryOpen ? LibraryRail : Side); break;
                 case "spaces.on": Shared.Prefs.Update(d => d.SpacesOn = true); RebuildStrip(); Send(core, SpacesMessage()); break;
 
+                case var tv when tv.StartsWith("trove.", StringComparison.Ordinal): TroveMessageHandled(tv, m.Clone(), core); break;
                 case "archive.get": Send(core, ArchiveMessage()); break;
                 case "archive.open": if (G("id") is Guid ao && Shared.ArchiveOf(profileId).Items.FirstOrDefault(i => i.Id == ao) is { } kept) { Open(kept.Url); Shared.ArchiveOf(profileId).Remove(ao); } break;
                 case "archive.remove": if (G("id") is Guid ar) Shared.ArchiveOf(profileId).Remove(ar); break;
@@ -200,6 +201,7 @@ public partial class MainWindow
                 case "profile.rename": if (G("id") is Guid pr) Shared.Book.RenameProfile(pr, S("name")); break;
                 case "profile.delete": if (G("id") is Guid pd) Shared.Book.DeleteProfile(pd); break;
                 case "profile.open": if (G("id") is Guid po) OpenProfile(po); break;
+                case "palette": Send(core, PaletteMessage()); break;
                 case "settings.set": SetSetting(S("key"), m.GetProperty("value")); break;
                 case "settings.chooseFolder":
                     var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Where downloads go", InitialDirectory = Shared.Prefs.EffectiveDownloadFolder };
@@ -282,9 +284,9 @@ public partial class MainWindow
         return new
         {
             type = "settings", warnDownloadAgain = d.WarnDownloadAgain, downloadSpeed = d.DownloadSpeed, engineSuggests = d.EngineSuggests, startFresh = d.StartFresh, bookmarksBar = d.BookmarksBar, httpsUpgrade = d.HttpsUpgrade,
-            engine = d.Engine.ToString(), ask = d.Ask.ToString(), askOn = d.AskOn, customEngine = d.CustomEngine, look = d.Look.ToString(), newTabBackground = d.NewTabBackground.Length > 0 ? d.NewTabBackgroundName : "", downloadFolder = Shared.Prefs.EffectiveDownloadFolder,
+            engine = d.Engine.ToString(), ask = d.Ask.ToString(), askOn = d.AskOn, customEngine = d.CustomEngine, look = d.Look.ToString(), themePreset = d.ThemePreset, accent = d.Accent, newTabBackground = d.NewTabBackground.Length > 0 ? d.NewTabBackgroundName : "", downloadFolder = Shared.Prefs.EffectiveDownloadFolder,
             spacesOn = d.SpacesOn, closeIdleDays = d.CloseIdleDays, littleLinks = d.LittleLinks, peek = d.Peek, splitView = d.SplitView, altSplit = d.AltSplit, peekClick = d.PeekClick, peekStays = d.PeekStays, pinsPeek = d.PinsPeek, layout = d.Layout.ToString(), pinsAsRows = d.PinsAsRows, currentProfile = profileId,
-            blockTrackers = d.BlockTrackers, siteSearch = d.SiteSearch, siteStylesOn = d.SiteStylesOn, proxyMode = d.ProxyMode.ToString(), proxyServer = d.ProxyServer, proxyUser = d.ProxyUser, proxyHasPassword = ProxyVault.Has, askHello = d.AskHello, fillFromCard = d.FillFromCard,
+            blockTrackers = d.BlockTrackers, siteSearch = d.SiteSearch, siteStylesOn = d.SiteStylesOn, proxyMode = d.ProxyMode.ToString(), proxyServer = d.ProxyServer, proxyUser = d.ProxyUser, proxyHasPassword = ProxyVault.Has, askHello = d.AskHello, fillFromCard = d.FillFromCard, agentControl = d.AgentControl,
             spaces = Shared.Book.Spaces.Select(sp => new { id = sp.Id, name = sp.Name, colour = sp.Colour, colour2 = sp.Colour2, strength = sp.Strength.ToString(), icon = sp.IconIndex, shares = sp.SharesSignIns, profile = sp.ProfileId, first = sp.IsFirst }),
             profiles = Shared.Book.Profiles.Select(pf => new { id = pf.Id, name = pf.Name, personal = pf.IsPersonal }),
             iconGlyphs = Spaces.Icons, iconNames = Spaces.IconNames, colourNames = Spaces.ColourNames,
@@ -324,12 +326,15 @@ public partial class MainWindow
                 case "siteStylesOn": d.SiteStylesOn = B(); break;
                 case "askHello": d.AskHello = B(); break;
                 case "fillFromCard": d.FillFromCard = B(); break;
+                case "agentControl": d.AgentControl = B(); break;
                 case "proxyMode": if (Enum.TryParse<ProxyMode>(S(), out var pm)) d.ProxyMode = pm; break;
                 case "proxyServer": d.ProxyServer = S().Trim(); break;
                 case "proxyUser": d.ProxyUser = S().Trim(); if (d.ProxyUser.Length == 0) ProxyVault.Forget(); break;
                 case "engine": if (Enum.TryParse<Engine>(S(), out var en)) d.Engine = en; break;
                 case "customEngine": d.CustomEngine = S(); break;
                 case "ask": if (Enum.TryParse<AskSite>(S(), out var ak)) d.Ask = ak; break;
+                case "themePreset": d.ThemePreset = Themes.Find(S()).Name; d.Accent = ""; break;
+                case "accent": d.Accent = Themes.Parse(S()) is { } ac ? Themes.Hex(ac) : ""; break;
                 case "look": if (Enum.TryParse<LookChoice>(S(), out var lk)) d.Look = lk; break;
             }
         });
@@ -376,7 +381,13 @@ public partial class MainWindow
     void ApplyPrefs()
     {
         var look = Shared.Prefs.Data.Look switch { LookChoice.Light => Palette.Look.Light, LookChoice.Dark => Palette.Look.Dark, _ => Palette.Look.System };
-        if (App.Look != look) { App.Look = look; Palette.Apply(Application.Current.Resources, look); }
+        var td = Shared.Prefs.Data;
+        if (App.Look != look || Palette.Preset != td.ThemePreset || Palette.Accent != td.Accent)
+        {
+            App.Look = look; Palette.Preset = td.ThemePreset; Palette.Accent = td.Accent;
+            Palette.Apply(Application.Current.Resources, look);
+            ThemeApplied();
+        }
         foreach (var t in Ordered()) if (t.View?.CoreWebView2 is { } c) { ApplyColorScheme(c); _ = InstallLinkScript(t, c); }
         SyncTrackerFilters();
         ApplyStylesEverywhere();
@@ -396,6 +407,17 @@ public partial class MainWindow
     {
         try { await core.AddScriptToExecuteOnDocumentCreatedAsync(ScrollbarScript.Source); }
         catch (Exception e) { App.Log(e); }
+    }
+
+    /// <summary>The window's colours for our own pages, so Settings, History and the rest wear the theme's tint too.</summary>
+    static object PaletteMessage()
+    {
+        var r = Application.Current.Resources;
+        string Hex(string key) => r[key + ".Color"] is Color c ? $"#{c.R:X2}{c.G:X2}{c.B:X2}" : "";
+        var colours = new Dictionary<string, string>();
+        foreach (var key in new[] { "Ground", "Ink", "Muted", "Faint", "Hairline", "Wash", "Hover", "Frame" })
+            if (Hex(key) is { Length: > 0 } h) colours[key.ToLowerInvariant()] = h;
+        return new { type = "palette", colours };
     }
 
     void ApplyColorScheme(CoreWebView2 core)
@@ -437,7 +459,10 @@ public partial class MainWindow
         if (Shared.Prefs.Data.WarnDownloadAgain && persistent && TwiceAsked(sender, e)) return;
         var path = Downloads.UniquePath(Shared.Prefs.EffectiveDownloadFolder, Path.GetFileName(e.ResultFilePath));
         e.ResultFilePath = path;
-        Shared.Downloads.Begin(e.DownloadOperation, path);
+        var op = e.DownloadOperation;
+        Shared.Downloads.Begin(op, path);
+        var from = op.Uri;
+        op.StateChanged += (_, _) => { if (op.State == CoreWebView2DownloadState.Completed) Dispatcher.BeginInvoke(() => KeepFile(path, from)); };
         if (IsActive || live?.View?.CoreWebView2 == sender)
         {
             DownloadsPopup.PlacementTarget = TopLayout ? TopLibraryDoor : LibraryDoor;
