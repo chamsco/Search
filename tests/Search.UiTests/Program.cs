@@ -51,8 +51,8 @@ Application Launch()
     psi.Environment["SEARCH_NO_UPDATES"] = "1";
     psi.Environment["SEARCH_SNAP"] = "1";
     psi.Environment["SEARCH_TEST_TRUST_LOCALHOST"] = "1";
-    // The runner has Windows' animations off, which holds a GIF still; this lets the background step see it play.
-    psi.Environment["SEARCH_TEST_PLAY_GIFS"] = "1";
+    // The runner has Windows' animations off, which holds the orb, a GIF and the theme wipe still; this lets the steps see them move.
+    psi.Environment["SEARCH_TEST_MOTION"] = "1";
     if (showUpdate is not null) psi.Environment["SEARCH_TEST_SHOW_UPDATE"] = showUpdate;
     if (importLocal is not null) psi.Environment["SEARCH_IMPORT_LOCALAPPDATA"] = importLocal;
     if (importRoaming is not null) psi.Environment["SEARCH_IMPORT_APPDATA"] = importRoaming;
@@ -316,6 +316,84 @@ try
         Thread.Sleep(1200);
         Step("Remove takes the background away: the empty tab is plain again and the copy in the data folder is deleted", bgRemoved && bgGone && filesGone,
             $"remove found {remove is not null}, bgRemoved {bgRemoved}, bgGone {bgGone}, file deleted {filesGone} · {goneShot}");
+    }
+
+    {
+        // The theme panel on the empty tab's corner: Dark, then Dusk, wipes the window into a purple-dark look behind a ribbon of dust;
+        // any colour from the picker becomes the accent; Reset brings back Auto and Ask for the steps that follow.
+        Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_T);
+        Thread.Sleep(1500);
+        var door = window.FindFirstDescendant(cf => cf.ByAutomationId("ThemeDoor"));
+        // The maximised window runs under the runner's taskbar, where the corner door sits: press it through UIA, not the mouse.
+        if (door is not null) { try { door.Patterns.Invoke.Pattern.Invoke(); } catch { Mouse.Click(CentreOf(door)); } }
+        var panelUp = Await(() => Trace6().Contains("theme panel opened"), 5000);
+        Thread.Sleep(700);
+        var panelShot = Shot("theme-panel");
+        bool Press(string name)
+        {
+            for (var i = 0; i < 3; i++)
+            {
+                if (Anywhere(name) is { } el)
+                {
+                    try { el.Patterns.Invoke.Pattern.Invoke(); } catch { Mouse.Click(CentreOf(el)); }
+                    Thread.Sleep(400);
+                    return true;
+                }
+                Thread.Sleep(800);
+            }
+            return false;
+        }
+        var darkPressed = Press("Look Dark");
+        Thread.Sleep(1800);
+        var duskPressed = Press("Theme Dusk");
+        Thread.Sleep(450);
+        var wipeShot = Shot("theme-wipe-dust");
+        var wiped = Await(() => Trace6().Contains("theme wipe started"), 4000) && Await(() => Trace6().Contains("theme wipe done"), 6000);
+        Thread.Sleep(600);
+        // The page's ground, away from the orb and field: dark, and leaning purple (more blue than red, more red than green).
+        // A point of the page's own ground: left of the field, well inside the card and clear of the panel.
+        var fieldBox = window.FindFirstDescendant(cf => cf.ByAutomationId("Dictate"))?.BoundingRectangle ?? window.BoundingRectangle;
+        var shell = window.BoundingRectangle;
+        Color Ground() { using var bmp = new Bitmap(1, 1); using (var g = Graphics.FromImage(bmp)) g.CopyFromScreen(new Point((int)shell.Left + 232 + 60, (int)fieldBox.Top + 120), Point.Empty, new Size(1, 1)); return bmp.GetPixel(0, 0); }
+        var duskGround = Ground();
+        var purple = duskGround.R < 80 && duskGround.B > duskGround.G + 6 && duskGround.B > duskGround.R;
+        var duskShot = Shot("theme-dusk");
+        Step("Theme panel on the new tab: Dark then Dusk tints the window purple-dark, wiped in behind a ribbon of dust",
+            panelUp && darkPressed && duskPressed && wiped && purple && Trace6().Contains("theme now Dark Dusk"),
+            $"panel {panelUp}, dark {darkPressed}, dusk {duskPressed}, wipe ran {wiped}, ground {duskGround.R},{duskGround.G},{duskGround.B} purple {purple} · {panelShot} · {wipeShot} · {duskShot}");
+
+        // Any colour: the picker, a press in its green part, and the accent follows with its hex.
+        var anyPressed = Press("Any colour");
+        Thread.Sleep(800);
+        // The picker's square has no UIA peer; the app traces where it is on screen.
+        var spot = System.Text.RegularExpressions.Regex.Matches(Trace6(), @"theme picker at (-?\d+),(-?\d+),(\d+),(\d+)").LastOrDefault();
+        var picked = false;
+        if (spot is not null)
+        {
+            int px = int.Parse(spot.Groups[1].Value), py = int.Parse(spot.Groups[2].Value), pw = int.Parse(spot.Groups[3].Value), ph = int.Parse(spot.Groups[4].Value);
+            // Near the square's top: on the runner the panel runs under the taskbar, so its lower part can't be pressed.
+            Mouse.Click(new Point(px + (int)(pw * 0.36), py + (int)(ph * 0.2)));
+            picked = Await(() => System.Text.RegularExpressions.Regex.IsMatch(Trace6(), @"theme now Dark Dusk #[0-9A-F]{6}"), 5000);
+        }
+        Thread.Sleep(1800);
+        var accentGround = Ground();
+        var green = accentGround.G > accentGround.R + 4 && accentGround.G > accentGround.B;
+        var pickShot = Shot("theme-any-colour");
+        Step("The panel's colour picker: a press in its green sets the accent (with its hex) and the window leans green",
+            anyPressed && spot is not null && picked && green,
+            $"picker opened {anyPressed}, found {spot?.Value ?? "no"}, accent traced {picked}, ground {accentGround.R},{accentGround.G},{accentGround.B} · {pickShot}");
+
+        // If the panel closed (a press that missed), open it again for Reset.
+        if (Anywhere("Reset theme") is null && window.FindFirstDescendant(cf => cf.ByAutomationId("ThemeDoor")) is { } again) { try { again.Patterns.Invoke.Pattern.Invoke(); } catch { } Thread.Sleep(900); }
+        var resetPressed = Press("Reset theme");
+        var reset = Await(() => Trace6().Contains("theme now System Ask"), 5000);
+        Thread.Sleep(1800);
+        Keyboard.Press(VirtualKeyShort.ESCAPE); Keyboard.Release(VirtualKeyShort.ESCAPE);
+        Thread.Sleep(500);
+        var resetShot = Shot("theme-reset");
+        Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_W);
+        Thread.Sleep(1200);
+        Step("Reset in the theme panel: back to Auto and the plain Ask theme", resetPressed && reset, $"reset {resetPressed}, traced {reset} · {resetShot}");
     }
 
     Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_T);
@@ -1498,7 +1576,7 @@ try
     if (OnPage("Email address") is { } emailBox) { Mouse.Click(CentreOf(emailBox)); }
     var offerFill = Await(() => Anywhere("Sign in to localhost") is not null, 15000);
     var fillShot = Shot("password-fill-card");
-    ClickCard("Fill");
+    ClickCardAway("Fill", "Sign in to localhost"); // a press that is lost would leave the card up, and every card after it waits behind it
     var filled = Await(() => OnPage("f:ana@example.com:16") is not null || window!.FindAllDescendants().Any(el => { try { return el.Name == "f:ana@example.com:16"; } catch { return false; } }), 8000);
     Step("Back on the sign-in: the caret in the box offers the kept account; Fill puts the name and password in through the field's own setter", offerFill && filled, $"card: {offerFill}, page title shows both filled: {filled} · {fillShot}");
 
@@ -1732,6 +1810,54 @@ try
     Step("Take Screenshot from the tab menu: the page is saved to Pictures › Screenshots and a card says so", shotCard && shotFile, $"card: {shotCard}, file: {shotFile} · " + Shot("column-screenshot"));
     ClickCardAway("Done", "Screenshot saved");
 
+    // The Trove (was the Library): the screenshot went in by itself, the tab menu and the page's own right-click menu save to it,
+    // and hovering its door lights it up and raises the newest four over the tabs.
+    var shotKept = Await(() => DataText("trove.json").Contains("\"kind\":4"), 8000);
+    Step("The screenshot went into the Trove by itself, sorted under Screenshots", shotKept && DataText("trove.json").Contains("Screenshots"), $"kept: {shotKept} · trace: {string.Join(" / ", Trace6().Split('\n').Where(l => l.Contains("trove saved")).TakeLast(2))}");
+    Mouse.Click(RowPoints6(), MouseButton.Right);
+    Thread.Sleep(900);
+    var troveEntry = MenuEntry("Save to Trove");
+    troveEntry?.Click();
+    var pageKept = Await(() => DataText("trove.json").Contains("/signup"), 8000);
+    Keyboard.Press(VirtualKeyShort.ESCAPE); Thread.Sleep(400);
+    Step("The tab's right-click menu has Save to Trove; it keeps the page", troveEntry is not null && pageKept, $"item: {troveEntry is not null}, kept: {pageKept} · " + Shot("trove-tab-menu"));
+    // The page's own menu: right-click the page itself.
+    var savedBefore = Trace6().Split('\n').Count(l => l.Contains("trove saved"));
+    var pageAt = new Point(window!.BoundingRectangle.Left + 640, window.BoundingRectangle.Top + 420);
+    // The engine's menu is drawn by Chromium and isn't always in the UIA tree: ours is its first item, so Down then Enter picks it.
+    var pageMenuShot = "";
+    var viaPage = false;
+    for (var i = 0; i < 3 && !viaPage; i++)
+    {
+        Mouse.Click(pageAt); Thread.Sleep(400);
+        Mouse.Click(pageAt, MouseButton.Right);
+        Thread.Sleep(1200);
+        if (i == 0) pageMenuShot = Shot("trove-page-menu");
+        Keyboard.Press(VirtualKeyShort.DOWN); Keyboard.Release(VirtualKeyShort.DOWN); Thread.Sleep(250);
+        Keyboard.Press(VirtualKeyShort.RETURN); Keyboard.Release(VirtualKeyShort.RETURN);
+        viaPage = Await(() => Trace6().Split('\n').Count(l => l.Contains("trove saved")) > savedBefore, 4000);
+        if (!viaPage) { Keyboard.Press(VirtualKeyShort.ESCAPE); Thread.Sleep(300); }
+    }
+    var pageMenuNote = string.Join(" / ", Trace6().Split('\n').Where(l => l.Contains("trove menu") || l.Contains("trove saved")).TakeLast(2));
+    Step("Right-click on the page: Save Page to Trove is the menu's first item and keeps it", viaPage, $"saved: {viaPage} · {pageMenuNote} · " + pageMenuShot);
+    Fit();
+    var troveDoor = ById("LibraryDoor");
+    if (troveDoor is not null)
+    {
+        Mouse.MoveTo(CentreOf(troveDoor));
+        var lit = Await(() => Trace6().Contains("trove icon lit"), 4000);
+        var stack = Await(() => Trace6().Contains("trove stack shown"), 4000);
+        Thread.Sleep(700);
+        var troveRows = window!.FindAllDescendants(cf => cf.ByAutomationId("TroveRecent")).Length;
+        var hoverShot = Shot("trove-hover");
+        Step("Hovering the Trove's door lights it up, plays its tiles, and the newest things rise over the bottom of the tabs (at most four)", lit && stack && troveRows >= 2 && troveRows <= 4 && troveDoor.Name == "Trove", $"lit: {lit}, stack: {stack}, rows: {troveRows} · " + hoverShot);
+        Mouse.MoveTo(new Point(window.BoundingRectangle.Left + 600, window.BoundingRectangle.Top + 300));
+        var troveGone = Await(() => Trace6().Contains("trove stack hidden") && Trace6().Contains("trove icon dim"), 4000);
+        Thread.Sleep(600);
+        Step("Moving away: the stack sinks back and the tabs come back whole", troveGone && window.FindAllDescendants(cf => cf.ByAutomationId("TroveRecent")).All(r => r.IsOffscreen || r.BoundingRectangle.Height == 0), "hidden: " + troveGone + " · " + Shot("trove-hover-gone"));
+    }
+    else Step("Hovering the Trove's door lights it up, plays its tiles, and the newest things rise over the bottom of the tabs (at most four)", false, "door not found");
+
     // The column never gets narrower than its top row.
     var hideBefore = ById("CollapseSidebar")?.BoundingRectangle.Right ?? 0;
     var edgeAt = new Point(hideBefore + 7, window.BoundingRectangle.Top + 400); // the left half of the edge's grip: the right half is under the page
@@ -1779,7 +1905,7 @@ try
     var doorNote = "";
     for (var i = 0; i < 3 && ById("LibraryTitle") is null; i++)
     {
-        var libDoor = ById("LibraryDoor") ?? OnPage("Library");
+        var libDoor = ById("LibraryDoor") ?? OnPage("Trove");
         if (libDoor is null)
         {
             var seen = window.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Button)).Select(b => { try { return b.AutomationId + "|" + b.Name + "@" + b.BoundingRectangle.Left + "," + b.BoundingRectangle.Top; } catch { return "?"; } }).Where(x => !x.StartsWith("|") || x.Length > 1).Take(40);
@@ -1790,10 +1916,14 @@ try
         Await(() => ById("LibraryTitle") is not null, 5000);
     }
     doorNote += "trace: " + string.Join(" / ", Trace6().Split('\n').Where(l => l.Contains("library")).TakeLast(3));
-    var railCount = new[] { "spaces", "history", "downloads", "bookmarks", "sites", "archive" }.Count(id => ById("Lib-" + id) is not null);
+    var railCount = new[] { "trove", "spaces", "history", "downloads", "bookmarks", "sites", "archive" }.Count(id => ById("Lib-" + id) is not null);
+    var troveShown = Await(() => OnPage("Search your Trove") is not null && ById("LibraryTitle")?.Name == "Trove", 8000);
+    var troveCards = Await(() => OnPage("Topic: Screenshots") is not null, 6000);
+    Step("The Trove door opens the Trove first: what was kept, as cards under topics (Screenshots among them)", troveShown && troveCards, $"trove shown: {troveShown}, screenshot card: {troveCards} · " + Shot("trove-open"));
+    if (ById("Lib-spaces") is { } sBtn) { try { sBtn.Patterns.Invoke.Pattern.Invoke(); } catch { Mouse.Click(CentreOf(sBtn)); } }
     var cardShown = Await(() => OnPage("Personal") is not null, 8000);
     var wide = (ById("Lib-spaces")?.BoundingRectangle.Right ?? 0) > 0 && (window.FindFirstDescendant(cf => cf.ByName("Spaces").And(cf.ByControlType(FlaUI.Core.Definitions.ControlType.Text))) is not null || cardShown);
-    Step("The Library door in the foot widens the column: a rail of six sections down its left, Spaces first with the space as a card", railCount == 6 && cardShown && wide, $"rail buttons: {railCount}, space card: {cardShown}, {doorNote} · " + Shot("library-spaces"));
+    Step("The Trove door in the foot widens the column: a rail of seven sections down its left, Spaces with the space as a card", railCount == 7 && cardShown && wide, $"rail buttons: {railCount}, space card: {cardShown}, {doorNote} · " + Shot("library-spaces"));
     if (ById("Lib-history") is { } hBtn) { try { hBtn.Patterns.Invoke.Pattern.Invoke(); } catch { Mouse.Click(CentreOf(hBtn)); } }
     var histShown = Await(() => OnPage("Search history") is not null, 8000);
     Step("History in the rail: the history list shows inside the column, no tab opened", histShown && ById("LibraryTitle")?.Name == "History", "search box shown: " + histShown + " · " + Shot("library-history"));
@@ -2088,6 +2218,150 @@ try
     Thread.Sleep(1500);
     Step("A little window left alone past Settings' time closes itself; its page stays in History", swept && LittleWins().Length <= 1 && DataText("history.json").Contains("from-tray"), $"closed: {swept}, little windows now: {LittleWins().Length}, in History: {DataText("history.json").Contains("from-tray")} · " + Shot("tray-swept"));
     try { trayProc.Kill(true); } catch { }
+
+    // search-cli: agents drive Search from a terminal (docs/CLI.md)
+    Quit();
+    {
+        var cli = Path.Combine(Path.GetDirectoryName(exe)!, "search-cli.exe");
+        var agentPort = port + 400;
+        var agentServer = new System.Net.HttpListener();
+        agentServer.Prefixes.Add($"http://localhost:{agentPort}/");
+        agentServer.Start();
+        const string formPage = "<!doctype html><title>Agent form</title><body style='font:16px sans-serif;padding:20px'><h1>Sign up</h1>" +
+            "<p><label>Name <input id=name></label></p><p><label>Plan <select id=plan><option value=free>Free</option><option value=pro>Pro</option></select></label></p>" +
+            "<p><label><input type=checkbox id=terms> I agree</label></p>" +
+            "<button type=button id=go onclick=\"out.textContent='Welcome '+document.getElementById('name').value+' on '+plan.value+(terms.checked?' (agreed)':'');if(!document.getElementById('tour')){const b=document.createElement('button');b.id='tour';b.textContent='Start tour';document.body.append(b)}\">Create account</button>" +
+            "<p id=out></p><p><a href='/next'>Go next</a></p>";
+        const string nextPage = "<!doctype html><title>Next page</title><body style='font:16px sans-serif;padding:20px'><h1>Next</h1><p>You made it.</p><a href='/'>Back home</a>";
+        _ = Task.Run(async () =>
+        {
+            while (agentServer.IsListening)
+            {
+                try
+                {
+                    var ctx = await agentServer.GetContextAsync();
+                    var body = System.Text.Encoding.UTF8.GetBytes(ctx.Request.Url!.AbsolutePath == "/next" ? nextPage : formPage);
+                    ctx.Response.ContentType = "text/html; charset=utf-8";
+                    ctx.Response.OutputStream.Write(body);
+                    ctx.Response.Close();
+                }
+                catch { return; }
+            }
+        });
+        (int Exit, string Out) Cli(string line, string? stdin = null)
+        {
+            var psi = new ProcessStartInfo(cli) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = stdin is not null, CreateNoWindow = true, StandardOutputEncoding = System.Text.Encoding.UTF8, StandardErrorEncoding = System.Text.Encoding.UTF8 };
+            foreach (var w in Search.UiTests.Shell.Split(line)) psi.ArgumentList.Add(w);
+            psi.Environment["SEARCH_DATA"] = data;
+            psi.Environment["SEARCH_CLI_CALLER"] = "Claude Code";
+            using var p = Process.Start(psi)!;
+            if (stdin is not null) { p.StandardInput.Write(stdin); p.StandardInput.Close(); }
+            var o = p.StandardOutput.ReadToEndAsync(); var e = p.StandardError.ReadToEndAsync();
+            if (!p.WaitForExit(90000)) { try { p.Kill(); } catch { } return (-1, "(timed out)"); }
+            var text = (o.Result + e.Result).Trim();
+            File.AppendAllText(Path.Combine(outDir, "search-cli.log"), $"$ search-cli {line}\n{text}\n(exit {p.ExitCode})\n\n");
+            return (p.ExitCode, text);
+        }
+        string Brief(string s) => s.Replace("|", "\\|").ReplaceLineEndings(" ⏎ ") is var b && b.Length > 260 ? b[..260] + "…" : s.Replace("|", "\\|").ReplaceLineEndings(" ⏎ ");
+        string RefOf(string snapshot, string role, string name) =>
+            System.Text.RegularExpressions.Regex.Match(snapshot, $"- {role} \"{System.Text.RegularExpressions.Regex.Escape(name)}\" \\[(?:[^\\]]*, )?ref=(e\\d+)") is { Success: true } m ? "@" + m.Groups[1].Value : "@e0";
+
+        data = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "search-ui-cli-" + Guid.NewGuid().ToString("N")[..8])).FullName;
+        File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"stayInTray\":false,\"littleWindows\":false,\"httpsUpgrade\":false}");
+        app = Launch();
+        window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
+        window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Maximized);
+        Thread.Sleep(4000);
+
+        var cliThere = File.Exists(cli);
+        var status = Cli("status");
+        var refused = Cli("snapshot -i");
+        Step("search-cli ships beside Search.exe; with Settings › General › Let agents control Search off (the default), status answers and every other command is refused", cliThere && status.Exit == 0 && status.Out.Contains("Agent control is off") && refused.Exit == 1 && refused.Out.Contains("control_off"),
+            $"status: {Brief(status.Out)} · snapshot: exit {refused.Exit}, {Brief(refused.Out)}");
+
+        // Turn it on in Settings, as a person would.
+        Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.OEM_COMMA);
+        Thread.Sleep(3500);
+        var switched = false;
+        for (var i = 0; i < 4 && !switched; i++)
+        {
+            var agentSw = window.FindAllDescendants(cf => cf.ByName("Let agents control Search")).OrderByDescending(e => e.BoundingRectangle.Right).FirstOrDefault();
+            if (agentSw is null) { Thread.Sleep(1000); continue; }
+            if (agentSw.IsOffscreen) { Mouse.MoveTo(new Point(window.BoundingRectangle.Left + 700, window.BoundingRectangle.Top + 500)); Mouse.Scroll(-15); Thread.Sleep(800); continue; }
+            Mouse.Click(CentreOf(agentSw));
+            switched = Await(() => DataText("prefs.json").Contains("\"agentControl\":true"), 3000);
+        }
+        var cliSettingsShot = Shot("cli-settings-switch");
+        if (!switched) { Quit(); File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"stayInTray\":false,\"littleWindows\":false,\"httpsUpgrade\":false,\"agentControl\":true}"); app = Launch(); window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30)); window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Maximized); Thread.Sleep(4000); }
+        Step("Settings › General › Let agents control Search: the switch turns agent control on", switched, cliSettingsShot);
+
+        var tabsBefore = window.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.ListItem)).Length;
+        var cliOpened = Cli($"open http://localhost:{agentPort}/");
+        var pillUp = Await(() => Trace6().Contains("agent pill shown: Claude Code is controlling Search"), 4000);
+        var pill = Anywhere("Claude Code is controlling Search");
+        var openShot = Shot("cli-open-with-pill");
+        Step("search-cli open <url>: the page opens in a tab of its own, the answer lists what can be clicked or typed in (with refs) and the page's text, and a pill over the page says \"Claude Code is controlling Search · Stop\"",
+            cliOpened.Exit == 0 && cliOpened.Out.Contains("button \"Create account\"") && cliOpened.Out.Contains("ref=e") && cliOpened.Out.Contains("Sign up") && pillUp && pill is not null,
+            $"exit {cliOpened.Exit}: {Brief(cliOpened.Out)} · pill traced {pillUp}, on screen {pill is not null} · {openShot}");
+
+        var snap = Cli("snapshot -i");
+        string name = RefOf(snap.Out, "textbox", "Name"), plan = RefOf(snap.Out, "combobox", "Plan"), terms = RefOf(snap.Out, "checkbox", "I agree"), go = RefOf(snap.Out, "button", "Create account");
+        Step("search-cli snapshot -i: one line per control, role, name, state and ref", snap.Exit == 0 && name != "@e0" && plan != "@e0" && terms != "@e0" && go != "@e0",
+            $"refs: name {name}, plan {plan}, terms {terms}, button {go} · {Brief(snap.Out)}");
+
+        var batch = Cli("batch --bail", $"# fill the form\nfill {name} \"Ana Ruiz\"\nselect {plan} Pro\ncheck {terms}\nclick {go}\n");
+        var outText = Cli("get text #out");
+        var batchShot = Shot("cli-batch-filled");
+        Step("search-cli batch: fill, select, check and a real click in one call; the click's answer reports the new \"Start tour\" button with its ref, and the page shows what was entered",
+            batch.Exit == 0 && batch.Out.Contains("+ button \"Start tour\"") && outText.Out == "Welcome Ana Ruiz on pro (agreed)",
+            $"page says: {Brief(outText.Out)} · batch: {Brief(batch.Out)} · {batchShot}");
+
+        var typed = Cli($"type {name} \" Jr\"");
+        var value = Cli($"get value {name}");
+        var pressed = Cli($"press Control+a {name}");
+        var del = Cli("press Backspace");
+        var emptied = Cli($"get value {name}");
+        Step("search-cli type adds to a field; press sends real keys (Control+a, then Backspace empties it)", typed.Exit == 0 && value.Out == "Ana Ruiz Jr" && pressed.Exit == 0 && del.Exit == 0 && emptied.Out is "" or "(none)",
+            $"after type: \"{value.Out}\", after Control+a Backspace: \"{emptied.Out}\"");
+
+        var shotPath = Path.Combine(outDir, "cli-screenshot-by-search-cli.png");
+        var shotCmd = Cli($"screenshot \"{shotPath}\"");
+        var png = File.Exists(shotPath) ? File.ReadAllBytes(shotPath) : [];
+        Step("search-cli screenshot <file>: a PNG of the page, saved where asked", shotCmd.Exit == 0 && png.Length > 2000 && png[1] == (byte)'P' && png[2] == (byte)'N',
+            $"{png.Length} bytes · {Path.GetFileName(shotPath)}");
+
+        var json = Cli("--json tabs");
+        var jsonOk = false;
+        try { using var d = System.Text.Json.JsonDocument.Parse(json.Out); jsonOk = d.RootElement.GetProperty("success").GetBoolean() && d.RootElement.GetProperty("data").EnumerateArray().Any(t => t.GetProperty("url").GetString()!.Contains($"localhost:{agentPort}")); } catch { }
+        Step("search-cli --json tabs: one JSON object with success and the tabs (id, url, title, active)", json.Exit == 0 && jsonOk, Brief(json.Out));
+
+        var nav = Cli("click \"text=Go next\"");
+        var stale = Cli($"--json click {name}");
+        var title = Cli("eval document.title");
+        Step("A click that navigates reports the new address and page; a ref from the old page is refused as vocab_superseded; eval runs in the page",
+            nav.Exit == 0 && nav.Out.Contains("url: http://localhost:") && nav.Out.Contains("/next") && stale.Exit == 1 && stale.Out.Contains("vocab_superseded") && title.Out == "Next page",
+            $"click: {Brief(nav.Out)} · stale: {Brief(stale.Out)} · eval: {title.Out}");
+
+        var own = Cli("open search://settings");
+        Step("Search's own pages are off limits to agents", own.Exit == 1 && own.Out.Contains("policy_refused"), Brief(own.Out));
+
+        Cli("snapshot -i");
+        // The pill stays 3 s after the last command: find its Stop (by id, among the app's own windows) right away.
+        AutomationElement? stop = null;
+        var stopUntil = DateTime.UtcNow.AddSeconds(3);
+        while (stop is null && DateTime.UtcNow < stopUntil)
+        {
+            try { stop = automation.GetDesktop().FindAllChildren().Where(t => { try { return t.Properties.ProcessId.ValueOrDefault == app.ProcessId; } catch { return false; } }).Select(t => t.FindFirstDescendant(cf => cf.ByAutomationId("AgentStop"))).FirstOrDefault(x => x is not null); } catch { }
+            if (stop is null) Thread.Sleep(150);
+        }
+        var stopShot = Shot("cli-pill-stop");
+        if (stop is not null) { try { stop.Patterns.Invoke.Pattern.Invoke(); } catch { Mouse.Click(CentreOf(stop)); } }
+        var turnedOff = Await(() => DataText("prefs.json").Contains("\"agentControl\":false"), 4000);
+        var cliAfter = Cli("snapshot -i");
+        Step("Stop on the pill turns agent control off at once: the next command is refused", stop is not null && turnedOff && cliAfter.Exit == 1 && cliAfter.Out.Contains("control_off"),
+            $"stop button {stop is not null}, setting off {turnedOff}, then: {Brief(cliAfter.Out)} · {stopShot} · " + Shot("cli-stopped"));
+        agentServer.Stop();
+    }
     server.Stop();
 }
 catch (Exception e)

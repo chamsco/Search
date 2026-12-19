@@ -44,6 +44,7 @@ public partial class App : Application
         }
         ShutdownMode = ShutdownMode.OnLastWindowClose;
         _ = Listen("Search.Pipe." + id);
+        AgentControl.Start(Dispatcher); // search-cli (docs/CLI.md); answers only while Settings › General › Let agents control Search is on
         Palette.Apply(Resources, Look);
         SystemEvents.UserPreferenceChanged += (_, a) =>
         {

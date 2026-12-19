@@ -38,6 +38,9 @@ jobs:
         run: dotnet test tests/Search.Core.Tests -c Release
       - name: Publish Search.exe
         run: dotnet publish src/Search.App -c Release -r win-x64 --self-contained true -p:Version=${{ env.VERSION }} -o out/win-x64
+      # search-cli beside it, sharing the same runtime files (docs/CLI.md).
+      - name: Publish search-cli.exe
+        run: dotnet publish src/Search.Cli -c Release -r win-x64 --self-contained true -p:Version=${{ env.VERSION }} -o out/win-x64
       - name: Build installer
         run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /DAppVersion=${{ env.VERSION }} installer\Search.iss'
 
