@@ -2117,6 +2117,149 @@ try
     Step("A site that asks for a certificate: a card lists yours, Continue sends it, and the site sees it", certAsked && (sent || shownOnPage), $"card: {certAsked}, server saw the certificate: {sent}, page shows it: {shownOnPage} · {certShot} · " + Shot("client-certificate-sent"));
     try { tls?.Kill(true); } catch { }
     try { using var my = new System.Security.Cryptography.X509Certificates.X509Store(System.Security.Cryptography.X509Certificates.StoreName.My, System.Security.Cryptography.X509Certificates.StoreLocation.CurrentUser); my.Open(System.Security.Cryptography.X509Certificates.OpenFlags.ReadWrite); my.Remove(cliPfx); } catch { }
+    // search-cli: agents drive Search from a terminal (docs/CLI.md)
+    Quit();
+    {
+        var cli = Path.Combine(Path.GetDirectoryName(exe)!, "search-cli.exe");
+        var agentPort = port + 400;
+        var agentServer = new System.Net.HttpListener();
+        agentServer.Prefixes.Add($"http://localhost:{agentPort}/");
+        agentServer.Start();
+        const string formPage = "<!doctype html><title>Agent form</title><body style='font:16px sans-serif;padding:20px'><h1>Sign up</h1>" +
+            "<p><label>Name <input id=name></label></p><p><label>Plan <select id=plan><option value=free>Free</option><option value=pro>Pro</option></select></label></p>" +
+            "<p><label><input type=checkbox id=terms> I agree</label></p>" +
+            "<button type=button id=go onclick=\"out.textContent='Welcome '+document.getElementById('name').value+' on '+plan.value+(terms.checked?' (agreed)':'');if(!document.getElementById('tour')){const b=document.createElement('button');b.id='tour';b.textContent='Start tour';document.body.append(b)}\">Create account</button>" +
+            "<p id=out></p><p><a href='/next'>Go next</a></p>";
+        const string nextPage = "<!doctype html><title>Next page</title><body style='font:16px sans-serif;padding:20px'><h1>Next</h1><p>You made it.</p><a href='/'>Back home</a>";
+        _ = Task.Run(async () =>
+        {
+            while (agentServer.IsListening)
+            {
+                try
+                {
+                    var ctx = await agentServer.GetContextAsync();
+                    var body = System.Text.Encoding.UTF8.GetBytes(ctx.Request.Url!.AbsolutePath == "/next" ? nextPage : formPage);
+                    ctx.Response.ContentType = "text/html; charset=utf-8";
+                    ctx.Response.OutputStream.Write(body);
+                    ctx.Response.Close();
+                }
+                catch { return; }
+            }
+        });
+        (int Exit, string Out) Cli(string line, string? stdin = null)
+        {
+            var psi = new ProcessStartInfo(cli) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = stdin is not null, CreateNoWindow = true, StandardOutputEncoding = System.Text.Encoding.UTF8, StandardErrorEncoding = System.Text.Encoding.UTF8 };
+            foreach (var w in Search.UiTests.Shell.Split(line)) psi.ArgumentList.Add(w);
+            psi.Environment["SEARCH_DATA"] = data;
+            psi.Environment["SEARCH_CLI_CALLER"] = "Claude Code";
+            using var p = Process.Start(psi)!;
+            if (stdin is not null) { p.StandardInput.Write(stdin); p.StandardInput.Close(); }
+            var o = p.StandardOutput.ReadToEndAsync(); var e = p.StandardError.ReadToEndAsync();
+            if (!p.WaitForExit(90000)) { try { p.Kill(); } catch { } return (-1, "(timed out)"); }
+            var text = (o.Result + e.Result).Trim();
+            File.AppendAllText(Path.Combine(outDir, "search-cli.log"), $"$ search-cli {line}\n{text}\n(exit {p.ExitCode})\n\n");
+            return (p.ExitCode, text);
+        }
+        string Brief(string s) => s.Replace("|", "\\|").ReplaceLineEndings(" ⏎ ") is var b && b.Length > 260 ? b[..260] + "…" : s.Replace("|", "\\|").ReplaceLineEndings(" ⏎ ");
+        string RefOf(string snapshot, string role, string name) =>
+            System.Text.RegularExpressions.Regex.Match(snapshot, $"- {role} \"{System.Text.RegularExpressions.Regex.Escape(name)}\" \\[(?:[^\\]]*, )?ref=(e\\d+)") is { Success: true } m ? "@" + m.Groups[1].Value : "@e0";
+
+        data = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "search-ui-cli-" + Guid.NewGuid().ToString("N")[..8])).FullName;
+        File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"httpsUpgrade\":false}");
+        app = Launch();
+        window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
+        window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Maximized);
+        Thread.Sleep(4000);
+
+        var cliThere = File.Exists(cli);
+        var status = Cli("status");
+        var refused = Cli("snapshot -i");
+        Step("search-cli ships beside Search.exe; with Settings › General › Let agents control Search off (the default), status answers and every other command is refused", cliThere && status.Exit == 0 && status.Out.Contains("Agent control is off") && refused.Exit == 1 && refused.Out.Contains("control_off"),
+            $"status: {Brief(status.Out)} · snapshot: exit {refused.Exit}, {Brief(refused.Out)}");
+
+        // Turn it on in Settings, as a person would.
+        Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.OEM_COMMA);
+        Thread.Sleep(3500);
+        var switched = false;
+        for (var i = 0; i < 4 && !switched; i++)
+        {
+            var agentSw = window.FindAllDescendants(cf => cf.ByName("Let agents control Search")).OrderByDescending(e => e.BoundingRectangle.Right).FirstOrDefault();
+            if (agentSw is null) { Thread.Sleep(1000); continue; }
+            if (agentSw.IsOffscreen) { Mouse.MoveTo(new Point(window.BoundingRectangle.Left + 700, window.BoundingRectangle.Top + 500)); Mouse.Scroll(-15); Thread.Sleep(800); continue; }
+            Mouse.Click(CentreOf(agentSw));
+            switched = Await(() => DataText("prefs.json").Contains("\"agentControl\":true"), 3000);
+        }
+        var cliSettingsShot = Shot("cli-settings-switch");
+        if (!switched) { Quit(); File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"httpsUpgrade\":false,\"agentControl\":true}"); app = Launch(); window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30)); window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Maximized); Thread.Sleep(4000); }
+        Step("Settings › General › Let agents control Search: the switch turns agent control on", switched, cliSettingsShot);
+
+        var tabsBefore = window.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.ListItem)).Length;
+        var cliOpened = Cli($"open http://localhost:{agentPort}/");
+        var pillUp = Await(() => Trace6().Contains("agent pill shown: Claude Code is controlling Search"), 4000);
+        var pill = Anywhere("Claude Code is controlling Search");
+        var openShot = Shot("cli-open-with-pill");
+        Step("search-cli open <url>: the page opens in a tab of its own, the answer lists what can be clicked or typed in (with refs) and the page's text, and a pill over the page says \"Claude Code is controlling Search · Stop\"",
+            cliOpened.Exit == 0 && cliOpened.Out.Contains("button \"Create account\"") && cliOpened.Out.Contains("ref=e") && cliOpened.Out.Contains("Sign up") && pillUp && pill is not null,
+            $"exit {cliOpened.Exit}: {Brief(cliOpened.Out)} · pill traced {pillUp}, on screen {pill is not null} · {openShot}");
+
+        var snap = Cli("snapshot -i");
+        string name = RefOf(snap.Out, "textbox", "Name"), plan = RefOf(snap.Out, "combobox", "Plan"), terms = RefOf(snap.Out, "checkbox", "I agree"), go = RefOf(snap.Out, "button", "Create account");
+        Step("search-cli snapshot -i: one line per control, role, name, state and ref", snap.Exit == 0 && name != "@e0" && plan != "@e0" && terms != "@e0" && go != "@e0",
+            $"refs: name {name}, plan {plan}, terms {terms}, button {go} · {Brief(snap.Out)}");
+
+        var batch = Cli("batch --bail", $"# fill the form\nfill {name} \"Ana Ruiz\"\nselect {plan} Pro\ncheck {terms}\nclick {go}\n");
+        var outText = Cli("get text #out");
+        var batchShot = Shot("cli-batch-filled");
+        Step("search-cli batch: fill, select, check and a real click in one call; the click's answer reports the new \"Start tour\" button with its ref, and the page shows what was entered",
+            batch.Exit == 0 && batch.Out.Contains("+ button \"Start tour\"") && outText.Out == "Welcome Ana Ruiz on pro (agreed)",
+            $"page says: {Brief(outText.Out)} · batch: {Brief(batch.Out)} · {batchShot}");
+
+        var typed = Cli($"type {name} \" Jr\"");
+        var value = Cli($"get value {name}");
+        var pressed = Cli($"press Control+a {name}");
+        var del = Cli("press Backspace");
+        var emptied = Cli($"get value {name}");
+        Step("search-cli type adds to a field; press sends real keys (Control+a, then Backspace empties it)", typed.Exit == 0 && value.Out == "Ana Ruiz Jr" && pressed.Exit == 0 && del.Exit == 0 && emptied.Out is "" or "(none)",
+            $"after type: \"{value.Out}\", after Control+a Backspace: \"{emptied.Out}\"");
+
+        var shotPath = Path.Combine(outDir, "cli-screenshot-by-search-cli.png");
+        var shotCmd = Cli($"screenshot \"{shotPath}\"");
+        var png = File.Exists(shotPath) ? File.ReadAllBytes(shotPath) : [];
+        Step("search-cli screenshot <file>: a PNG of the page, saved where asked", shotCmd.Exit == 0 && png.Length > 2000 && png[1] == (byte)'P' && png[2] == (byte)'N',
+            $"{png.Length} bytes · {Path.GetFileName(shotPath)}");
+
+        var json = Cli("--json tabs");
+        var jsonOk = false;
+        try { using var d = System.Text.Json.JsonDocument.Parse(json.Out); jsonOk = d.RootElement.GetProperty("success").GetBoolean() && d.RootElement.GetProperty("data").EnumerateArray().Any(t => t.GetProperty("url").GetString()!.Contains($"localhost:{agentPort}")); } catch { }
+        Step("search-cli --json tabs: one JSON object with success and the tabs (id, url, title, active)", json.Exit == 0 && jsonOk, Brief(json.Out));
+
+        var nav = Cli("click \"text=Go next\"");
+        var stale = Cli($"--json click {name}");
+        var title = Cli("eval document.title");
+        Step("A click that navigates reports the new address and page; a ref from the old page is refused as vocab_superseded; eval runs in the page",
+            nav.Exit == 0 && nav.Out.Contains("url: http://localhost:") && nav.Out.Contains("/next") && stale.Exit == 1 && stale.Out.Contains("vocab_superseded") && title.Out == "Next page",
+            $"click: {Brief(nav.Out)} · stale: {Brief(stale.Out)} · eval: {title.Out}");
+
+        var own = Cli("open search://settings");
+        Step("Search's own pages are off limits to agents", own.Exit == 1 && own.Out.Contains("policy_refused"), Brief(own.Out));
+
+        Cli("snapshot -i");
+        // The pill stays 3 s after the last command: find its Stop (by id, among the app's own windows) right away.
+        AutomationElement? stop = null;
+        var stopUntil = DateTime.UtcNow.AddSeconds(3);
+        while (stop is null && DateTime.UtcNow < stopUntil)
+        {
+            try { stop = automation.GetDesktop().FindAllChildren().Where(t => { try { return t.Properties.ProcessId.ValueOrDefault == app.ProcessId; } catch { return false; } }).Select(t => t.FindFirstDescendant(cf => cf.ByAutomationId("AgentStop"))).FirstOrDefault(x => x is not null); } catch { }
+            if (stop is null) Thread.Sleep(150);
+        }
+        var stopShot = Shot("cli-pill-stop");
+        if (stop is not null) { try { stop.Patterns.Invoke.Pattern.Invoke(); } catch { Mouse.Click(CentreOf(stop)); } }
+        var turnedOff = Await(() => DataText("prefs.json").Contains("\"agentControl\":false"), 4000);
+        var cliAfter = Cli("snapshot -i");
+        Step("Stop on the pill turns agent control off at once: the next command is refused", stop is not null && turnedOff && cliAfter.Exit == 1 && cliAfter.Out.Contains("control_off"),
+            $"stop button {stop is not null}, setting off {turnedOff}, then: {Brief(cliAfter.Out)} · {stopShot} · " + Shot("cli-stopped"));
+        agentServer.Stop();
+    }
     server.Stop();
 }
 catch (Exception e)
