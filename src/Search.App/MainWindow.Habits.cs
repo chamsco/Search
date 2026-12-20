@@ -147,7 +147,10 @@ public partial class MainWindow
                 {
                     var path = Downloads.UniquePath(Shared.Prefs.EffectiveDownloadFolder, Path.GetFileName(e.ResultFilePath));
                     e.ResultFilePath = path;
-                    Shared.Downloads.Begin(e.DownloadOperation, path);
+                    var op = e.DownloadOperation;
+                    Shared.Downloads.Begin(op, path);
+                    var from = op.Uri;
+                    op.StateChanged += (_, _) => { if (op.State == Microsoft.Web.WebView2.Core.CoreWebView2DownloadState.Completed) Dispatcher.BeginInvoke(() => KeepFile(path, from)); };
                     ShowDownloadsCard();
                 }
                 else
