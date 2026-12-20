@@ -33,7 +33,7 @@ public partial class MainWindow
             {
                 var t = st.Tabs.First(x => x.Id == id);
                 Shared.ArchiveOf(profileId).Add(t.Url, t.Title);
-                if (t.View is { } v) { Stage.Children.Remove(v); v.Dispose(); t.View = null; }
+                DropPage(t);
                 st.Tabs.Remove(t);
                 closedNow++;
             }
