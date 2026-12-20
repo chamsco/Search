@@ -165,7 +165,7 @@ public partial class MainWindow
             {
                 var st = states[gone];
                 if (gone == space.Id) SwitchSpace(Shared.Book.HomeOf(profileId));
-                foreach (var t in st.Pins.Concat(st.Tabs)) { if (t.View is { } v) { Stage.Children.Remove(v); v.Dispose(); t.View = null; } }
+                foreach (var t in st.Pins.Concat(st.Tabs)) DropPage(t);
                 states.Remove(gone);
                 try { File.Delete(Store.File(Session.FileFor(gone, windowId))); } catch { }
             }
@@ -356,7 +356,7 @@ public partial class MainWindow
         if (target.Id == space.Id) return;
         var wasLive = t == live;
         t.GroupId = null; t.FolderId = null;
-        if (t.View is { } v) { Stage.Children.Remove(v); v.Dispose(); t.View = null; }
+        DropPage(t);
         (t.IsPin ? pins : tabs).Remove(t);
         t.Live = false;
         StateOf(target).Tabs.Add(t);

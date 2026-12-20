@@ -90,7 +90,13 @@ table { border-collapse: collapse; width: 100%; } td { padding: 7px 12px; border
       <label><input type="checkbox" id="k-permissions"> Site permissions you have answered (camera, microphone, location)</label></div>
     <div class="line"><div class="label" id="cleared" style="color:var(--muted)"></div><button class="danger" id="clearNow">Clear data</button></div></div>
 </section>
-<section id="sites"><h1>Sites</h1><p class="sub">What each site may use, and the style you gave it.</p>
+<section id="sites"><h1>Sites</h1><p class="sub">What each site may use, the engine that draws it, and the style you gave it.</p>
+  <h3>Web engine</h3>
+  <div class="group">
+    <div class="line"><div class="label">Default engine<small id="engineNote">Auto opens sites in this one, except sites that need Chromium (protected video and music). Switch any tab with its CR / WK mark or Ctrl+Shift+K</small></div><div class="seg" id="defaultRenderer"><button data-v="Chromium">Chromium</button><button data-v="WebKit" id="webkitSeg">WebKit</button></div></div>
+  </div>
+  <div class="group" id="engineList"></div>
+  <div class="group"><div class="line"><div class="label" style="flex:1"><input type="text" id="engineHost" placeholder="example.com" aria-label="Site for the engine" style="width:100%"></div><select id="engineChoice" aria-label="Engine for the site"><option value="WebKit">Always WebKit</option><option value="Chromium">Always Chromium</option><option value="Auto">Auto</option></select><button id="engineSave">Set</button></div></div>
   <h3>Site permissions</h3>
   <div class="group" id="permList"></div>
   <div class="group"><div class="line"><div class="label">Forget every choice<small>Each site asks again</small></div><button class="danger" id="permAll">Forget all</button></div></div>
@@ -207,6 +213,18 @@ document.getElementById('proxyPassword').onchange = e => { set('proxyPassword', 
 let proxyTimer; document.getElementById('proxyServer').oninput = e => { clearTimeout(proxyTimer); proxyTimer = setTimeout(() => set('proxyServer', e.target.value), 300); };
 document.getElementById('permAll').onclick = () => host.send('permissions.resetAll');
 document.getElementById('permList').onclick = e => { const b = e.target.closest('button'); if (b) host.send('permissions.reset', { origin: b.dataset.o, kind: b.dataset.k }); };
+document.querySelectorAll('#defaultRenderer button').forEach(b => b.onclick = () => { if (!b.disabled) { set('defaultRenderer', b.dataset.v); markRenderer(b.dataset.v); } });
+function markRenderer(v) { document.querySelectorAll('#defaultRenderer button').forEach(x => x.classList.toggle('on', x.dataset.v === v)); }
+document.getElementById('engineSave').onclick = () => { const h = document.getElementById('engineHost').value.trim(); if (h) { host.send('engines.set', { site: h, choice: document.getElementById('engineChoice').value }); document.getElementById('engineHost').value = ''; } };
+document.getElementById('engineList').onclick = e => { const b = e.target.closest('button'); if (b) host.send('engines.set', { site: b.dataset.s, choice: 'Auto' }); };
+host.on('engines', m => {
+  markRenderer(m.fallback);
+  document.getElementById('webkitSeg').disabled = !m.installed;
+  document.getElementById('engineNote').textContent = m.installed
+    ? `Chromium, or WebKit ${m.webkitVersion} (the engine Safari is built on). Auto opens sites in this one, except sites that need Chromium (protected video and music). Switch any tab with its CR / WK mark or Ctrl+Shift+K`
+    : 'WebKit is not installed with this copy of Search, so every site opens in Chromium';
+  document.getElementById('engineList').innerHTML = m.sites.length ? m.sites.map(s => `<div class="line"><div class="label">${esc(s.site)}<small>Always ${s.choice}</small></div><button data-s="${esc(s.site)}">Back to Auto</button></div>`).join('') : '<div class="line"><div class="label" style="color:var(--muted)">No site has an engine of its own: Auto decides</div></div>';
+});
 host.on('permissions', m => { document.getElementById('permList').innerHTML = m.items.length ? m.items.map(p => `<div class="line"><div class="label">${esc(p.origin.replace(/^https?:\/\//, ''))}<small>${p.kind}: ${p.choice === 'Allow' ? 'allowed' : 'blocked'}</small></div><button data-o="${esc(p.origin)}" data-k="${p.kind}">Forget</button></div>`).join('') : '<div class="line"><div class="label" style="color:var(--muted)">No site has been told yes or no yet</div></div>'; });
 document.getElementById('styleSave').onclick = () => { host.send('styles.set', { host: document.getElementById('styleHost').value, css: document.getElementById('styleCss').value }); };
 document.getElementById('styleList').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.act === 'del') host.send('styles.set', { host: b.dataset.h, css: '' }); else { document.getElementById('styleHost').value = b.dataset.h; document.getElementById('styleCss').value = b.dataset.c; } };
@@ -259,7 +277,7 @@ host.on('settings', m => {
   document.getElementById('themePreset').value = m.themePreset || 'Ask'; document.getElementById('accent').value = m.accent || '#808080'; document.getElementById('clearAccent').style.display = m.accent ? '' : 'none';
   document.getElementById('bgName').textContent = m.newTabBackground || 'None'; document.getElementById('clearBackground').style.display = m.newTabBackground ? '' : 'none';
   document.getElementById('dlpath').textContent = m.downloadFolder; mark(m.look);
-  document.getElementById('aboutLine').textContent = `Search for Windows ${m.version} · Chromium ${m.engineVersion}`;
+  document.getElementById('aboutLine').textContent = `Search for Windows ${m.version} · Chromium ${m.engineVersion}` + (m.webkitVersion ? ` · WebKit ${m.webkitVersion}` : '');
   document.getElementById('dataPath').textContent = m.dataFolder; if (m.updateText) document.getElementById('updateText').textContent = m.updateText;
 });
 const vaultRows = {};
@@ -333,5 +351,5 @@ syncNow.onclick = () => host.send('sync.now');
   } catch (e) { el.textContent = 'Could not check: ' + e; }
 })();
 document.getElementById('passkeySettings').onclick = () => host.send('passkeys.settings');
-host.send('sync.get'); host.send('mecard.get'); host.send('settings.get'); host.send('permissions.get'); host.send('styles.get'); host.send('vault.get'); host.send('import.scan');
+host.send('sync.get'); host.send('mecard.get'); host.send('settings.get'); host.send('permissions.get'); host.send('engines.get'); host.send('styles.get'); host.send('vault.get'); host.send('import.scan');
 </script></body></html>

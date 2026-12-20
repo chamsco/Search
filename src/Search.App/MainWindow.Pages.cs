@@ -130,6 +130,10 @@ public partial class MainWindow
                 case "settings.get": Send(core, SettingsMessage()); break;
                 case var sk when sk.StartsWith("shortcuts."): ShortcutsMessageHandled(sk, m.Clone(), core); break;
                 case "permissions.get": Send(core, PermissionsMessage()); break;
+                case "engines.get": Send(core, EnginesMessage()); break;
+                case "engines.set":
+                    if (Enum.TryParse<RendererChoice>(S("choice"), out var rc)) SetSiteEngine(S("site"), rc);
+                    break;
                 case "permissions.reset":
                     if (Enum.TryParse<PermissionKind>(S("kind"), out var pk)) Shared.Perms.Reset(S("origin"), pk);
                     break;
@@ -289,7 +293,7 @@ public partial class MainWindow
             spaces = Shared.Book.Spaces.Select(sp => new { id = sp.Id, name = sp.Name, colour = sp.Colour, colour2 = sp.Colour2, strength = sp.Strength.ToString(), icon = sp.IconIndex, shares = sp.SharesSignIns, profile = sp.ProfileId, first = sp.IsFirst }),
             profiles = Shared.Book.Profiles.Select(pf => new { id = pf.Id, name = pf.Name, personal = pf.IsPersonal }),
             iconGlyphs = Spaces.Icons, iconNames = Spaces.IconNames, colourNames = Spaces.ColourNames,
-            version = Version.Current, engineVersion, dataFolder = Path.GetDirectoryName(Store.File("x")), updateText = updateLine,
+            version = Version.Current, engineVersion, webkitVersion = WebKitReady ? Search.App.WebKit.WK.Version : "", dataFolder = Path.GetDirectoryName(Store.File("x")), updateText = updateLine,
         };
     }
 
@@ -319,6 +323,7 @@ public partial class MainWindow
                 case "peekClick": if (S() is "shift" or "altShift" or "altCtrl") d.PeekClick = S(); break;
                 case "layout": if (Enum.TryParse<TabsLayout>(S(), out var lay)) d.Layout = lay; break;
                 case "httpsUpgrade": d.HttpsUpgrade = B(); break;
+                case "defaultRenderer": if (Enum.TryParse<Renderer>(S(), out var dr)) d.DefaultRenderer = dr; break;
                 case "blockTrackers": d.BlockTrackers = B(); break;
                 case "siteSearch": d.SiteSearch = B(); break;
                 case "siteStylesOn": d.SiteStylesOn = B(); break;
@@ -541,7 +546,7 @@ public partial class MainWindow
 
     void OpenFind()
     {
-        if (live?.View?.CoreWebView2 is null || live.IsBlank) return;
+        if (!LiveHasPage || live!.IsBlank) return;
         PlaceTopRight(FindPopup);
         FindPopup.IsOpen = true;
         FocusPopup(FindPopup, FindBox);
@@ -582,11 +587,11 @@ public partial class MainWindow
 
     async Task<(int, int)> RunFind(string text, int step)
     {
-        if (live?.View?.CoreWebView2 is not { } core) return (0, 0);
+        if (!LiveHasPage) return (0, 0);
         try
         {
             var script = FindScript.Replace("__Q__", JsonSerializer.Serialize(text)).Replace("__STEP__", step.ToString());
-            var raw = await core.ExecuteScriptAsync(script);
+            var raw = live!.Kit is { } kit ? await kit.ExecuteScriptAsync(script) : await live.View!.CoreWebView2.ExecuteScriptAsync(script);
             var inner = JsonSerializer.Deserialize<string>(raw);
             var pair = JsonSerializer.Deserialize<int[]>(inner ?? "[0,0]");
             return pair is { Length: 2 } ? (pair[0], pair[1]) : (0, 0);
@@ -752,11 +757,13 @@ public partial class MainWindow
 
     void Zoom(int by)
     {
-        if (live?.View is not { CoreWebView2: not null } view) return;
-        var now = view.ZoomFactor;
-        view.ZoomFactor = by == 0 ? 1
+        if (live is null) return;
+        double Step(double now) => by == 0 ? 1
             : by > 0 ? ZoomSteps.FirstOrDefault(z => z > now + 0.001, ZoomSteps[^1])
             : ZoomSteps.LastOrDefault(z => z < now - 0.001, ZoomSteps[0]);
+        if (live.Kit is { } kit) { kit.ZoomFactor = Step(kit.ZoomFactor); live.Zoom = kit.ZoomFactor; return; }
+        if (live.View is not { CoreWebView2: not null } view) return;
+        view.ZoomFactor = Step(view.ZoomFactor);
         live.Zoom = view.ZoomFactor;
     }
 

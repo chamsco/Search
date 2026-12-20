@@ -42,6 +42,8 @@ public sealed class PrefsData
     public bool BookmarksBar { get; set; }
     /// <summary>Settings › Privacy › Upgrade http:// pages to HTTPS where the site has it.</summary>
     public bool HttpsUpgrade { get; set; } = true;
+    /// <summary>The engine a site opens in when nothing else says (Settings › Sites › Web engine): Auto's choice.</summary>
+    public Renderer DefaultRenderer { get; set; } = Renderer.Chromium;
     /// <summary>Where downloads go. Empty: the Downloads folder.</summary>
     public string DownloadFolder { get; set; } = "";
     /// <summary>Settings › General › Start with a fresh window instead of last time's tabs.</summary>
