@@ -1,0 +1,47 @@
+[00:25:07.534] ask switch shown
+[00:25:07.605] stage shows 1 page(s) in Personal, live http://localhost:19070/setcookie (Chromium)
+[00:25:07.606] pill shows http://localhost:19070/setcookie
+[00:25:07.737] top bar shown (pill 380 px)
+[00:25:07.978] stage check: 1 visible (native 1) in Personal, live http://localhost:19070/setcookie: http://localhost:19070/setcookie
+[00:25:08.809] pill shows http://localhost:19070/who
+[00:25:09.095] engine: carried 1 cookie(s) for localhost to WebKit
+[00:25:09.124] engine: switched http://localhost:19070/who from Chromium to WebKit
+[00:25:09.205] webkit: view 918308 made for default store, agent Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15
+[00:25:09.234] engine: http://localhost:19070/who opens in WebKit
+[00:25:09.235] stage shows 1 page(s) in Personal, live http://localhost:19070/who (WebKit)
+[00:25:09.255] top bar hidden (pill 380 px)
+[00:25:09.291] stage check: 1 visible (native 1) in Personal, live http://localhost:19070/who: http://localhost:19070/who
+[00:25:15.336] pill shows https://example.com/
+[00:25:15.338] stage shows 1 page(s) in Personal, live https://example.com/ (WebKit)
+[00:25:15.416] stage check: 1 visible (native 1) in Personal, live https://example.com/: https://example.com/
+[00:25:15.828] pill shows http://localhost:19070/who
+[00:25:17.797] pill shows http://localhost:19070/setwk
+[00:25:17.798] stage shows 1 page(s) in Personal, live http://localhost:19070/setwk (WebKit)
+[00:25:17.804] pill shows http://localhost:19070/who
+[00:25:17.855] stage check: 1 visible (native 1) in Personal, live http://localhost:19070/who: http://localhost:19070/who
+[00:25:17.986] engine: carrying 2 cookie(s) for localhost to Chromium
+[00:25:17.989] engine: switched http://localhost:19070/who from WebKit to Chromium
+[00:25:17.990] stage shows 1 page(s) in Personal, live http://localhost:19070/who (Chromium)
+[00:25:18.032] top bar shown (pill 380 px)
+[00:25:18.058] stage check: 1 visible (native 1) in Personal, live http://localhost:19070/who: http://localhost:19070/who
+[00:25:18.320] engine: set 2 cookie(s) from WebKit in Chromium (2 there now)
+[00:25:18.954] stage shows 1 page(s) in Personal, live search://settings (Chromium)
+[00:25:18.955] pill shows search://settings
+[00:25:19.008] stage check: 1 visible (native 1) in Personal, live search://settings: search://settings
+[00:25:25.879] stage shows 0 page(s) in Personal, live blank (Chromium)
+[00:25:25.879] pill shows 
+[00:25:25.892] mode pill 28 tall in a field row of 28
+[00:25:25.939] top bar hidden (pill 380 px)
+[00:25:25.991] stage check: 0 visible (native 0) in Personal, live blank: 
+[00:25:26.881] webkit: view 1508096 made for default store, agent Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15
+[00:25:26.881] pill shows http://localhost:19070/who
+[00:25:26.883] engine: http://localhost:19070/who opens in WebKit
+[00:25:26.886] stage shows 1 page(s) in Personal, live http://localhost:19070/who (WebKit)
+[00:25:26.935] stage check: 1 visible (native 1) in Personal, live http://localhost:19070/who: http://localhost:19070/who
+[00:25:27.113] stage shows 0 page(s) in Personal, live blank (Chromium)
+[00:25:27.114] pill shows 
+[00:25:27.183] stage check: 0 visible (native 0) in Personal, live blank: 
+[00:25:28.064] stage shows 1 page(s) in Personal, live https://example.org/ (Chromium)
+[00:25:28.064] pill shows https://example.org/
+[00:25:28.124] top bar shown (pill 380 px)
+[00:25:28.205] stage check: 1 visible (native 1) in Personal, live https://example.org/: https://example.org/
