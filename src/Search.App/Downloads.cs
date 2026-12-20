@@ -23,7 +23,24 @@ public sealed class DownloadItem : INotifyPropertyChanged
     long received, total;
     DownloadState state;
     bool paused;
-    public long Received { get => received; set => Set(ref received, value); }
+    public long Received { get => received; set { if (Set(ref received, value)) Sample(value); } }
+
+    /// <summary>Settings › General › Show download speed.</summary>
+    static bool ShowSpeed => Shared.Prefs.Data.DownloadSpeed;
+    long sampledBytes; DateTime sampledAt = DateTime.MinValue; double speed;
+    /// <summary>Bytes a second, smoothed over the last samples so the number doesn't flicker.</summary>
+    public double Speed => speed;
+    void Sample(long bytes)
+    {
+        var now = DateTime.UtcNow;
+        if (sampledAt == DateTime.MinValue) { sampledAt = now; sampledBytes = bytes; return; }
+        var dt = (now - sampledAt).TotalSeconds;
+        if (dt < 0.5) return;
+        var rate = Math.Max(0, (bytes - sampledBytes) / dt);
+        speed = speed <= 0 ? rate : speed * 0.6 + rate * 0.4;
+        sampledAt = now; sampledBytes = bytes;
+    }
+    public static string Rate(double bps) => bps >= 1_000_000 ? $"{bps / 1e6:0.0} MB/s" : $"{Math.Max(1, bps / 1000):0} KB/s";
     public long Total { get => total; set { if (Set(ref total, value)) Raise(nameof(Fraction)); } }
     public DownloadState State { get => state; set { if (Set(ref state, value)) { Raise(nameof(Line)); Raise(nameof(InProgress)); Raise(nameof(CanOpen)); } } }
     public bool Paused { get => paused; set { if (Set(ref paused, value)) Raise(nameof(Line)); } }
@@ -38,7 +55,7 @@ public sealed class DownloadItem : INotifyPropertyChanged
 
     public string Line => state switch
     {
-        DownloadState.Progress => $"{Size(received)}{(total > 0 ? " of " + Size(total) : "")}{(paused ? " · paused" : "")}",
+        DownloadState.Progress => $"{Size(received)}{(total > 0 ? " of " + Size(total) : "")}{(paused ? " · paused" : ShowSpeed && speed > 0 ? " · " + Rate(speed) : "")}",
         DownloadState.Done => Exists ? Size(total > 0 ? total : received) : "File was moved or deleted",
         DownloadState.Cancelled => "Cancelled",
         _ => "Failed",

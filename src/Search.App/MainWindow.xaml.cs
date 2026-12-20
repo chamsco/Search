@@ -70,7 +70,7 @@ public partial class MainWindow : Window
 
         SourceInitialized += (_, _) => { RoundWindowCorners(); AddSystemMenuItems(); };
         StateChanged += (_, _) => FitMaximized();
-        Loaded += async (_, _) => { await StartAsync(open); StartLiveFolders(); WatchVault(); StartExtensionUpdates(); if (Environment.GetEnvironmentVariable("SEARCH_TEST_SHOW_UPDATE") is { Length: > 0 } fake)
+        Loaded += async (_, _) => { await StartAsync(open); ApplyLock(); StartLiveFolders(); WatchVault(); StartExtensionUpdates(); if (Environment.GetEnvironmentVariable("SEARCH_TEST_SHOW_UPDATE") is { Length: > 0 } fake)
                 {
                     found = new Release(new System.Version(9, 9, 9, 0), "v9.9.9", fake == "1" ? "http://localhost:1/none.exe" : fake, "", "## What's new\n- The foot keeps your spaces in the middle\n- Window buttons are smaller and rounded\n- Updates show what changed before you install");
                     stage = UpdateStage.Available; ShowUpdateState();
@@ -89,24 +89,17 @@ public partial class MainWindow : Window
         InitLittle();
         InitBackdrop();
         LocationChanged += (_, _) => InlinePopup.IsOpen = false;
-        Deactivated += (_, _) => InlinePopup.IsOpen = false;
+        Deactivated += (_, _) => { if (!pillEditing) InlinePopup.IsOpen = false; };
+        InitTopBar();
     }
 
     // MARK: - start and session
 
-    /// <summary>
-    /// Scroll boxes inside pages get Edge's overlay bars (thin, over the content, fading), with Chromium's names for the same as a fallback.
-    /// The page's own scrollbar is drawn by ScrollbarScript instead.
-    /// </summary>
-    const string ThinScrollbars = "--enable-features=msOverlayScrollbarWinStyle,msOverlayScrollbarWinStyleAnimation,OverlayScrollbar,FluentOverlayScrollbar";
-
     async Task StartAsync(string? open)
     {
-        var data = Store.File("Engine");
         try
         {
-            environment = await CoreWebView2Environment.CreateAsync(null, data,
-                new CoreWebView2EnvironmentOptions { AreBrowserExtensionsEnabled = true, AdditionalBrowserArguments = $"{Proxy.Argument(Shared.Prefs.Data.ProxyMode, Shared.Prefs.Data.ProxyServer)} {ThinScrollbars}".Trim() });
+            environment = await WebEngine.Get();
         }
         catch (WebView2RuntimeNotFoundException)
         {
@@ -150,6 +143,7 @@ public partial class MainWindow : Window
         else Select(all[Math.Clamp(shape?.Active ?? 0, 0, all.Count - 1)]);
         if (persistent && windowId == Guid.Empty) StartUpdates();
         SweepIdle();
+        Started.TrySetResult();
     }
 
     IEnumerable<Tab> Ordered() => pins.Concat(tabs);
@@ -242,6 +236,7 @@ public partial class MainWindow : Window
         App.Trace($"stage shows {Stage.Children.OfType<HwndHost>().Count(v => v.Visibility == Visibility.Visible)} page(s) in {space.Name}, live {(live.IsBlank ? "blank" : live.Url)} ({live.Engine})");
         Dispatcher.BeginInvoke(TraceStage, DispatcherPriority.ApplicationIdle);
         UpdateDoors();
+        Dispatcher.BeginInvoke(PlaceTopBar, DispatcherPriority.Loaded);
     }
 
     /// <summary>What is really on screen once things settle: pages WPF shows, and page windows Windows shows.</summary>
@@ -278,7 +273,8 @@ public partial class MainWindow : Window
     async Task Attach(Tab t, WebView2 view, bool navigate)
     {
         var storeName = StoreNameOf(t);
-        if (storeName is null) await view.EnsureCoreWebView2Async(environment);
+        if (view.CoreWebView2 is not null) { /* a page brought in from a little window: already running, in the same engine */ }
+        else if (storeName is null) await view.EnsureCoreWebView2Async(environment);
         else
         {
             var options = environment!.CreateCoreWebView2ControllerOptions();
@@ -297,6 +293,7 @@ public partial class MainWindow : Window
         core.Settings.IsPasswordAutosaveEnabled = false;
         ApplyColorScheme(core);
         await InstallScrollbars(core);
+        await InstallTopBar(core);
         core.SetVirtualHostNameToFolderMapping(PagesHost, PagesDir, CoreWebView2HostResourceAccessKind.Allow);
         core.WebMessageReceived += (_, e) => OnPageMessage(t, core, e);
         core.DownloadStarting += OnDownloadStarting;
@@ -337,7 +334,8 @@ public partial class MainWindow : Window
         {
             t.Loading = false;
             if (e.IsSuccess) { t.UpgradedFrom = null; history.Record(core.Source, core.DocumentTitle); }
-            else FallBackFromHttps(t, core, e);
+            else if (t.UpgradedFrom is not null) FallBackFromHttps(t, core, e);
+            else if (ErrorPage.Covers(e)) ShowErrorPage(core, e);
             UpdateDoors();
         };
         core.HistoryChanged += (_, _) => UpdateDoors();
@@ -346,6 +344,7 @@ public partial class MainWindow : Window
             try { t.Icon = await Favicon(core); } catch (Exception e) { App.Log(e); }
         };
         core.NewWindowRequested += (_, e) => OnNewWindow(t, e);
+        core.ContextMenuRequested += (_, e) => AddElsewhereToPageMenu(core, e);
         core.WindowCloseRequested += (_, _) => Close(t);
         // The engine's own processes can fail (a page's renderer, the GPU). Reload what was lost rather than leave a grey card.
         core.ProcessFailed += (_, e) =>
@@ -355,7 +354,7 @@ public partial class MainWindow : Window
             if (e.ProcessFailedKind is CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.RenderProcessUnresponsive)
                 try { core.Reload(); } catch (Exception ex) { App.Log(ex); }
         };
-        core.ContainsFullScreenElementChanged += (_, _) => FullScreen(core.ContainsFullScreenElement);
+        core.ContainsFullScreenElementChanged += (_, _) => { FullScreen(core.ContainsFullScreenElement); OnPageFullScreen(t, core); };
 
         if (t == live) RoundLiveView();
         await SetCarriedCookies(t, core);
@@ -517,9 +516,10 @@ public partial class MainWindow : Window
 
     void UpdateDoors()
     {
-        BackDoor.IsEnabled = TopBackDoor.IsEnabled = LiveCanGoBack;
-        ForwardDoor.IsEnabled = TopForwardDoor.IsEnabled = LiveCanGoForward;
-        ReloadDoor.IsEnabled = TopReloadDoor.IsEnabled = LiveHasPage && live is { IsBlank: false };
+        BackDoor.IsEnabled = TopBackDoor.IsEnabled = BarBackDoor.IsEnabled = LiveCanGoBack;
+        ForwardDoor.IsEnabled = TopForwardDoor.IsEnabled = BarForwardDoor.IsEnabled = LiveCanGoForward;
+        ReloadDoor.IsEnabled = TopReloadDoor.IsEnabled = BarReloadDoor.IsEnabled = LiveHasPage && live is { IsBlank: false };
+        FillPill();
         RefreshPageBar();
     }
 
@@ -737,6 +737,7 @@ public partial class MainWindow : Window
     {
         if (live is null) return;
         if (live.IsBlank) { BlankField.Focus(); BlankField.SelectAll(); return; }
+        if (BeginPillEditing()) return;
         live.Editing = true;
         Dispatcher.BeginInvoke(() =>
         {
@@ -756,6 +757,7 @@ public partial class MainWindow : Window
     {
         InlinePopup.IsOpen = false;
         asking?.Cancel();
+        EndPillEditing();
         foreach (var t in Ordered()) t.Editing = false;
         inlineField = null;
         renaming = null;
@@ -910,9 +912,10 @@ public partial class MainWindow : Window
         }
         AddGroupItems(menu, t, (h, a, on) => Item(h, a, null, on));
         menu.Items.Add(Item("Duplicate", () => Duplicate(t), enabled: !t.IsBlank));
-        if (Shared.Prefs.Data.LittleLinks && !t.IsPin)
-            menu.Items.Add(Item("Open in Small Window", () => { var url = t.Url; Close(t); OpenLittle(url); }, enabled: !t.IsBlank && !t.IsInternal));
+        if (Shared.Prefs.Data.LittleWindows && !t.IsPin)
+            menu.Items.Add(Item("Open in Little Window", () => { var url = t.Url; var home = Shared.Book.Spaces.FirstOrDefault(x => x.Id == t.SpaceId) ?? space; Close(t); Little.Open(url, home); }, enabled: !t.IsBlank && !t.IsInternal));
         menu.Items.Add(Item("Copy Address", () => Clipboard.SetText(t.Url), "Ctrl+Shift+C", enabled: !t.IsBlank));
+        if (!t.IsBlank && !t.IsInternal && OpenElsewhereMenu(t.Url) is { } elsewhere) menu.Items.Add(elsewhere);
         menu.Items.Add(Item("Copy as Markdown Link", () => Clipboard.SetText($"[{t.Label}]({t.Url})"), enabled: !t.IsBlank));
         menu.Items.Add(Item("Copy Clean Link", () => CopyCleanLink(t), "Ctrl+Alt+Shift+C", enabled: !t.IsBlank));
         menu.Items.Add(Item("Site Information", () => ShowSiteInfo(t), enabled: !t.IsBlank));
@@ -942,6 +945,11 @@ public partial class MainWindow : Window
         menu.Items.Add(Item("Close Tab", () => Close(t), "Ctrl+W"));
         menu.Items.Add(Item("Close Other Tabs", () => { foreach (var o in tabs.Where(o => o != t).ToList()) Close(o); },
             enabled: tabs.Any(o => o != t)));
+        if (!t.IsPin)
+        {
+            menu.Items.Add(Item("Close Tabs Above", () => CloseBeside(t, above: true), enabled: TabsBeside(t, above: true).Count > 0));
+            menu.Items.Add(Item("Close Tabs Below", () => CloseBeside(t, above: false), enabled: TabsBeside(t, above: false).Count > 0));
+        }
     }
 
     /// <summary>The page is let go of, its memory with it; the row stays and loads again when shown.</summary>

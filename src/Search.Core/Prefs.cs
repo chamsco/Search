@@ -46,6 +46,10 @@ public sealed class PrefsData
     public Renderer DefaultRenderer { get; set; } = Renderer.Chromium;
     /// <summary>Where downloads go. Empty: the Downloads folder.</summary>
     public string DownloadFolder { get; set; } = "";
+    /// <summary>Settings › General › Warn before downloading a file again (Search: on by default).</summary>
+    public bool WarnDownloadAgain { get; set; } = true;
+    /// <summary>Settings › General › Show download speed beside a download coming in.</summary>
+    public bool DownloadSpeed { get; set; } = true;
     /// <summary>Settings › General › Start with a fresh window instead of last time's tabs.</summary>
     public bool StartFresh { get; set; }
     public bool ShowAddressOnTab { get; set; }
@@ -64,10 +68,21 @@ public sealed class PrefsData
     public TabsLayout Layout { get; set; } = TabsLayout.Sidebar;
     /// <summary>Settings › Tabs › Pins as rows instead of squares.</summary>
     public bool PinsAsRows { get; set; }
+    /// <summary>Settings › Appearance › Address over the page: a frosted strip with the address in a pill over the top of the page, minimised as you scroll down.</summary>
+    public bool FrostedBar { get; set; } = true;
     /// <summary>Settings › Tabs › Close tabs left alone: days unattended before Search closes a tab and archives it; 0 never.</summary>
     public int CloseIdleDays { get; set; }
-    /// <summary>Settings › General › Little windows: a link from another app opens in a small window.</summary>
-    public bool LittleLinks { get; set; }
+    /// <summary>Settings › General › Little windows: a link from another app opens in a little window. On unless turned off
+    /// (a new name, so the old "littleLinks", off by default, doesn't keep it off).</summary>
+    public bool LittleWindows { get; set; } = true;
+    /// <summary>Settings › General › Keep Search in the tray: closing the last window leaves Search running, so its shortcut
+    /// and little windows are there at once. Quit from the tray icon's menu or with Ctrl+Shift+Q.</summary>
+    public bool StayInTray { get; set; } = true;
+    /// <summary>Settings › General › Close little windows left alone: hours before an unattended little window closes (its pages stay in History); 0 never.</summary>
+    public int LittleCloseHours { get; set; } = 6;
+    /// <summary>The size the last little window was given, for the next one; 0 is the starting size.</summary>
+    public double LittleWidth { get; set; }
+    public double LittleHeight { get; set; }
     /// <summary>Settings › Keyboard &amp; Mouse › Peek: Shift+click a link to see its page over this one.</summary>
     public bool Peek { get; set; } = true;
     /// <summary>Settings › Keyboard &amp; Mouse › Split View: tabs side by side, up to four.</summary>

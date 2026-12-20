@@ -50,6 +50,19 @@ public sealed class Bookmarks
 
     public bool Contains(string url) => Find(url) is not null;
 
+    /// <summary>Every page into the folder as it is, one save for all: a page already bookmarked elsewhere (or the same site with and without www.) still gets its place.</summary>
+    public int AddAll(IEnumerable<(string Url, string Title)> pages, Guid folder)
+    {
+        var added = 0;
+        foreach (var (url, title) in pages)
+        {
+            file.Items.Add(new Bookmark { Url = url, Title = string.IsNullOrWhiteSpace(title) ? Address.Pretty(url) : title.Trim(), Folder = folder });
+            added++;
+        }
+        if (added > 0) Save();
+        return added;
+    }
+
     public Bookmark Add(string url, string title, Guid? folder = null)
     {
         if (Find(url) is { } existing) return existing;

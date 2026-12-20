@@ -241,6 +241,7 @@ public partial class MainWindow
         AppendMenu(menu, 0x800, 0, null); // separator
         AppendMenu(menu, 0, CheckUpdatesId, "Check for Updates…");
         AppendMenu(menu, 0, AboutId, "About Search");
+        AppendMenu(menu, 0, OnTopId, "Keep Window on Top");
         HwndSource.FromHwnd(hwnd)?.AddHook(SystemMenuHook);
         HwndSource.FromHwnd(hwnd)?.AddHook(SnapHook);
     }
@@ -254,6 +255,10 @@ public partial class MainWindow
             case CheckUpdatesId:
                 handled = true;
                 if (stage == UpdateStage.Ready) InstallUpdate(); else if (stage == UpdateStage.Available) _ = DownloadUpdate(); else _ = CheckForUpdates(byHand: true);
+                break;
+            case OnTopId:
+                handled = true;
+                ToggleOnTop();
                 break;
             case AboutId:
                 handled = true;

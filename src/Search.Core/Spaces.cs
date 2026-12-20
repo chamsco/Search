@@ -30,6 +30,8 @@ public sealed class Space
     public string? Downloads { get; set; }
     /// <summary>Null is Personal.</summary>
     public Guid? Profile { get; set; }
+    /// <summary>Its tabs stay hidden until Windows Hello (or the PC's PIN) says it's you (Zen's Lock Space).</summary>
+    public bool Locked { get; set; }
 
     public Guid ProfileId => Profile ?? Spaces.PersonalId;
     public bool IsFirst => Id == Spaces.FirstId;

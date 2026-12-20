@@ -67,7 +67,7 @@ public partial class MainWindow
 
     void OnPageMessage(Tab tab, CoreWebView2 core, CoreWebView2WebMessageReceivedEventArgs e)
     {
-        if (LinkMessage(tab, e) || FormMessage(tab, core, e)) return;
+        if (TopBarMessage(tab, core, e) || LinkMessage(tab, e) || FormMessage(tab, core, e)) return;
         // Any web page can post a message; only our own pages are listened to.
         if (PageUrl(e.Source) is null || PageUrl(core.Source) is null) return;
         try
@@ -88,6 +88,7 @@ public partial class MainWindow
                 case "history.query":
                     Send(core, new { type = "history.items", items = history.Query(S("q"), 500).Select(v => new { url = v.Url, title = v.Title, last = v.Last.ToUniversalTime().ToString("o") }) });
                     break;
+                case "history.export": ExportHistory(); break;
                 case "history.remove":
                     history.Remove(S("url")); history.Save();
                     break;
@@ -286,9 +287,9 @@ public partial class MainWindow
         string engineVersion; try { engineVersion = CoreWebView2Environment.GetAvailableBrowserVersionString(); } catch { engineVersion = ""; }
         return new
         {
-            type = "settings", engineSuggests = d.EngineSuggests, startFresh = d.StartFresh, bookmarksBar = d.BookmarksBar, httpsUpgrade = d.HttpsUpgrade,
+            type = "settings", warnDownloadAgain = d.WarnDownloadAgain, downloadSpeed = d.DownloadSpeed, engineSuggests = d.EngineSuggests, startFresh = d.StartFresh, bookmarksBar = d.BookmarksBar, httpsUpgrade = d.HttpsUpgrade,
             engine = d.Engine.ToString(), ask = d.Ask.ToString(), askOn = d.AskOn, customEngine = d.CustomEngine, look = d.Look.ToString(), themePreset = d.ThemePreset, accent = d.Accent, newTabBackground = d.NewTabBackground.Length > 0 ? d.NewTabBackgroundName : "", downloadFolder = Shared.Prefs.EffectiveDownloadFolder,
-            spacesOn = d.SpacesOn, closeIdleDays = d.CloseIdleDays, littleLinks = d.LittleLinks, peek = d.Peek, splitView = d.SplitView, altSplit = d.AltSplit, peekClick = d.PeekClick, peekStays = d.PeekStays, pinsPeek = d.PinsPeek, layout = d.Layout.ToString(), pinsAsRows = d.PinsAsRows, currentProfile = profileId,
+            spacesOn = d.SpacesOn, closeIdleDays = d.CloseIdleDays, littleWindows = d.LittleWindows, stayInTray = d.StayInTray, littleCloseHours = d.LittleCloseHours, peek = d.Peek, splitView = d.SplitView, altSplit = d.AltSplit, peekClick = d.PeekClick, peekStays = d.PeekStays, pinsPeek = d.PinsPeek, layout = d.Layout.ToString(), pinsAsRows = d.PinsAsRows, frostedBar = d.FrostedBar, currentProfile = profileId,
             blockTrackers = d.BlockTrackers, siteSearch = d.SiteSearch, siteStylesOn = d.SiteStylesOn, proxyMode = d.ProxyMode.ToString(), proxyServer = d.ProxyServer, proxyUser = d.ProxyUser, proxyHasPassword = ProxyVault.Has, askHello = d.AskHello, fillFromCard = d.FillFromCard, agentControl = d.AgentControl,
             spaces = Shared.Book.Spaces.Select(sp => new { id = sp.Id, name = sp.Name, colour = sp.Colour, colour2 = sp.Colour2, strength = sp.Strength.ToString(), icon = sp.IconIndex, shares = sp.SharesSignIns, profile = sp.ProfileId, first = sp.IsFirst }),
             profiles = Shared.Book.Profiles.Select(pf => new { id = pf.Id, name = pf.Name, personal = pf.IsPersonal }),
@@ -312,8 +313,11 @@ public partial class MainWindow
                 case "bookmarksBar": d.BookmarksBar = B(); break;
                 case "spacesOn": d.SpacesOn = B(); break;
                 case "pinsAsRows": d.PinsAsRows = B(); break;
+                case "frostedBar": d.FrostedBar = B(); break;
                 case "closeIdleDays": d.CloseIdleDays = value.ValueKind == JsonValueKind.Number ? Math.Max(0, value.GetInt32()) : 0; break;
-                case "littleLinks": d.LittleLinks = B(); break;
+                case "littleCloseHours": d.LittleCloseHours = value.ValueKind == JsonValueKind.Number ? Math.Max(0, value.GetInt32()) : 0; break;
+                case "littleWindows": d.LittleWindows = B(); break;
+                case "stayInTray": d.StayInTray = B(); break;
                 case "peek": d.Peek = B(); break;
                 case "splitView": d.SplitView = B(); break;
                 case "altSplit": d.AltSplit = B(); break;
@@ -323,6 +327,8 @@ public partial class MainWindow
                 case "layout": if (Enum.TryParse<TabsLayout>(S(), out var lay)) d.Layout = lay; break;
                 case "httpsUpgrade": d.HttpsUpgrade = B(); break;
                 case "defaultRenderer": if (Enum.TryParse<Renderer>(S(), out var dr)) d.DefaultRenderer = dr; break;
+                case "warnDownloadAgain": d.WarnDownloadAgain = B(); break;
+                case "downloadSpeed": d.DownloadSpeed = B(); break;
                 case "blockTrackers": d.BlockTrackers = B(); break;
                 case "siteSearch": d.SiteSearch = B(); break;
                 case "siteStylesOn": d.SiteStylesOn = B(); break;
@@ -401,13 +407,21 @@ public partial class MainWindow
         ApplyLayout();
         ApplyWash();
         RebuildStrip();
+        PlaceTopBar();
         PostToPages(SettingsMessage(), "settings");
     }
 
     /// <summary>The page's own scrollbar drawn as Zen's (ScrollbarScript), on every page from its first document on.</summary>
-    static async Task InstallScrollbars(CoreWebView2 core)
+    internal static async Task InstallScrollbars(CoreWebView2 core)
     {
         try { await core.AddScriptToExecuteOnDocumentCreatedAsync(ScrollbarScript.Source); }
+        catch (Exception e) { App.Log(e); }
+    }
+
+    /// <summary>The frosted strip of the address over the page (TopBarScript), on every page of a tab from its first document on.</summary>
+    static async Task InstallTopBar(CoreWebView2 core)
+    {
+        try { await core.AddScriptToExecuteOnDocumentCreatedAsync(TopBarScript.Source); }
         catch (Exception e) { App.Log(e); }
     }
 
@@ -422,7 +436,7 @@ public partial class MainWindow
         return new { type = "palette", colours };
     }
 
-    void ApplyColorScheme(CoreWebView2 core)
+    internal static void ApplyColorScheme(CoreWebView2 core)
     {
         try
         {
@@ -458,6 +472,7 @@ public partial class MainWindow
     void OnDownloadStarting(object? sender, CoreWebView2DownloadStartingEventArgs e)
     {
         e.Handled = true; // ours is the list; the engine's own bubble stays away
+        if (Shared.Prefs.Data.WarnDownloadAgain && persistent && TwiceAsked(sender, e)) return;
         var path = Downloads.UniquePath(Shared.Prefs.EffectiveDownloadFolder, Path.GetFileName(e.ResultFilePath));
         e.ResultFilePath = path;
         var op = e.DownloadOperation;
@@ -511,6 +526,19 @@ public partial class MainWindow
         t.UpgradedFrom = e.Uri;
         var secure = "https://" + e.Uri["http://".Length..];
         Dispatcher.BeginInvoke(() => core.Navigate(secure));
+    }
+
+    /// <summary>A page that never came: Search's own error page written over the engine's.</summary>
+    async void ShowErrorPage(CoreWebView2 core, CoreWebView2NavigationCompletedEventArgs e)
+    {
+        var url = core.Source;
+        if (string.IsNullOrEmpty(url) || url.StartsWith("chrome-error", StringComparison.OrdinalIgnoreCase)) return;
+        try
+        {
+            var r = await core.ExecuteScriptAsync(ErrorPage.Script(e.WebErrorStatus, url, core.CanGoBack, Palette.IsDark));
+            App.Trace($"error page {r.Trim('"')} for {url}: {e.WebErrorStatus}");
+        }
+        catch (Exception ex) { App.Log(ex); }
     }
 
     /// <summary>The site has no https: load the page as it was written.</summary>
@@ -773,7 +801,7 @@ public partial class MainWindow
     {
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         var target = File.Exists(url) ? new Uri(Path.GetFullPath(url)).AbsoluteUri : Omnibox.Resolve(url, engine, customEngine);
-        if (Shared.Prefs.Data.LittleLinks && target.StartsWith("http", StringComparison.OrdinalIgnoreCase)) { OpenLittle(target); return; }
+        if (Shared.Prefs.Data.LittleWindows && target.StartsWith("http", StringComparison.OrdinalIgnoreCase)) { Little.Open(target); return; }
         Activate();
         Open(target);
     }
