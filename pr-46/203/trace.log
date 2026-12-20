@@ -1,0 +1,37 @@
+[23:59:15.639] ask switch shown
+[23:59:15.677] stage shows 0 page(s) in Personal, live blank
+[23:59:15.681] space Personal open
+[23:59:15.769] mode pill 28 tall in a field row of 28
+[23:59:16.000] stage check: 0 visible (native 0) in Personal, live blank: 
+[23:59:25.970] stage shows 1 page(s) in Personal, live https://www.google.com/search?q=weather%20paris
+[23:59:26.066] stage check: 1 visible (native 1) in Personal, live https://www.google.com/search?q=weather%20paris: https://www.google.com/search?q=weather%20paris
+[23:59:32.962] stage shows 0 page(s) in Personal, live blank
+[23:59:33.046] stage check: 0 visible (native 0) in Personal, live blank: 
+[23:59:33.765] stage shows 1 page(s) in Personal, live https://example.com
+[23:59:33.906] stage check: 1 visible (native 1) in Personal, live https://example.com: https://example.com
+[23:59:37.778] stage shows 0 page(s) in Personal, live blank
+[23:59:37.859] stage check: 0 visible (native 0) in Personal, live blank: 
+[23:59:41.242] ask Claude
+[23:59:41.249] stage shows 1 page(s) in Personal, live https://claude.ai/new?q=why%20is%20the%20sky%20blue
+[23:59:41.347] stage check: 1 visible (native 1) in Personal, live https://claude.ai/new?q=why%20is%20the%20sky%20blue: https://claude.ai/new?q=why%20is%20the%20sky%20blue
+[23:59:44.195] stage shows 1 page(s) in Personal, live https://example.com/
+[23:59:44.253] stage check: 1 visible (native 1) in Personal, live https://example.com/: https://example.com/
+[23:59:50.648] stage shows 1 page(s) in Personal, live https://example.com/
+[23:59:50.673] stage check: 1 visible (native 1) in Personal, live https://example.com/: https://example.com/
+[00:00:00.077] ask switch shown
+[00:00:04.887] stage shows 1 page(s) in Personal, live search://history
+[00:00:04.959] stage check: 1 visible (native 1) in Personal, live search://history: search://history
+[00:00:08.343] stage shows 1 page(s) in Personal, live search://downloads
+[00:00:08.451] stage check: 1 visible (native 1) in Personal, live search://downloads: search://downloads
+[00:00:11.787] stage shows 1 page(s) in Personal, live search://settings
+[00:00:11.860] stage check: 1 visible (native 1) in Personal, live search://settings: search://settings
+[00:00:15.435] ask switch hidden
+[00:00:16.707] stage shows 0 page(s) in Personal, live blank
+[00:00:16.785] stage check: 0 visible (native 0) in Personal, live blank: 
+[00:00:19.305] stage shows 1 page(s) in Personal, live search://settings
+[00:00:19.364] stage check: 1 visible (native 1) in Personal, live search://settings: search://settings
+[00:00:24.968] ask switch shown
+[00:00:26.187] stage shows 0 page(s) in Personal, live blank
+[00:00:26.245] stage check: 0 visible (native 0) in Personal, live blank: 
+[00:00:28.773] stage shows 1 page(s) in Personal, live search://settings
+[00:00:28.833] stage check: 1 visible (native 1) in Personal, live search://settings: search://settings
