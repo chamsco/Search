@@ -324,10 +324,13 @@ try
     // ---- wave 2 ----
     Await(() => window!.FindAllDescendants().Any(el => { try { return el.Name == "Example Domain"; } catch { return false; } }), 20000); // the page has to have arrived before it can be searched
     Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_F);
+    // The find box takes the keyboard a moment after the popup opens (and after the address bar lets go of it): type once it has.
+    var findFocused = Await(() => Trace6().Contains("find box focused"), 3000);
+    if (!findFocused) { Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_F); Await(() => Trace6().Contains("find box focused"), 3000); }
     Keyboard.Type("domain");
-    Thread.Sleep(1500);
+    Await(() => PopupText("FindCount").Contains(" of "), 5000);
     var findText = PopupText("FindCount");
-    Step("Ctrl+F, type domain: matches are highlighted on the page and counted", findText.Contains(" of "), $"popup says: {findText.Replace("|", "\\|")} · " + Shot("find"));
+    Step("Ctrl+F, type domain: matches are highlighted on the page and counted", findText.Contains(" of "), $"popup says: {findText.Replace("|", "\\|")}, box had the keys on the first Ctrl+F: {findFocused} · " + Shot("find"));
     Keyboard.Press(VirtualKeyShort.RETURN);
     Thread.Sleep(600);
     Keyboard.Press(VirtualKeyShort.ESCAPE);
@@ -1933,7 +1936,15 @@ try
         Step("Settings › Keyboard & Mouse lists the commands with their keys", listedKey, "New Tab listedKey: " + listedKey + " · " + Shot("shortcuts-page"));
         for (var tries = 0; tries < 3 && window.FindAllDescendants().All(el => { try { return !el.Name.Contains("waiting for a key"); } catch { return true; } }); tries++)
         {
-            if (OnPage("New Tab key") is { } newTabKey) Mouse.Click(CentreOf(newTabKey));
+            // The App section has grown (Trove, Little Window…), so New Tab sits below the fold on CI's 1024×768 screen:
+            // bring it up first, or the click lands on the taskbar (the clock opens Windows' notification panel).
+            for (var scrolls = 0; scrolls < 8 && OnPage("New Tab key") is { } below && (below.IsOffscreen || below.BoundingRectangle.Bottom > window.BoundingRectangle.Bottom - 80); s++)
+            {
+                Mouse.MoveTo(new Point(window.BoundingRectangle.Left + window.BoundingRectangle.Width / 2, window.BoundingRectangle.Top + window.BoundingRectangle.Height / 2));
+                Mouse.Scroll(-3);
+                Thread.Sleep(500);
+            }
+            if (OnPage("New Tab key") is { } newTabKey && !newTabKey.IsOffscreen && newTabKey.BoundingRectangle.Bottom <= window.BoundingRectangle.Bottom - 80) Mouse.Click(CentreOf(newTabKey));
             Thread.Sleep(1200);
         }
         var pressing = Await(() => window.FindAllDescendants().Any(el => { try { return el.Name.Contains("waiting for a key"); } catch { return false; } }), 5000);
@@ -2573,7 +2584,8 @@ try
     int TabsInSession() { try { using var d = System.Text.Json.JsonDocument.Parse(SessionText()); return d.RootElement.GetProperty("tabs").GetArrayLength(); } catch { return -1; } }
     string LastTrace(string what) => Trace6().Split('\n').LastOrDefault(l => l.Contains(what))?.Trim() ?? "";
     AutomationElement? Anyone(string name) { try { return automation.GetDesktop().FindFirstDescendant(cf => cf.ByName(name)); } catch { return null; } }
-    void PressEl(AutomationElement? el) { if (el is null) return; try { el.Patterns.Invoke.Pattern.Invoke(); } catch { Mouse.Click(CentreOf(el)); } }
+    // Invoke can fail after it has worked (the button goes with the card it opens); the fallback click must not end the run then.
+    void PressEl(AutomationElement? el) { if (el is null) return; try { el.Patterns.Invoke.Pattern.Invoke(); } catch { try { Mouse.Click(CentreOf(el)); } catch { } } }
 
     // Bookmark All Tabs: a question names the folder; Save puts every tab in it.
     Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.ALT, VirtualKeyShort.SHIFT, VirtualKeyShort.KEY_B);
