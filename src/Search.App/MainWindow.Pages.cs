@@ -569,6 +569,7 @@ public partial class MainWindow
         PlaceTopRight(FindPopup);
         FindPopup.IsOpen = true;
         FocusPopup(FindPopup, FindBox);
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, () => App.Trace(FindBox.IsKeyboardFocused ? "find box focused" : "find box opened without the keyboard"));
         if (FindBox.Text.Length > 0) _ = Find(0);
     }
 
