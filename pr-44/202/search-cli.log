@@ -1,0 +1,142 @@
+$ search-cli status
+Search 1.0.19.202 is running: 1 window(s), 1 tab(s). Agent control is off (Settings › General › Let agents control Search)
+(exit 0)
+
+$ search-cli snapshot -i
+✗ Agent control is off. Turn on Settings › General › Let agents control Search, then run the command again (control_off)
+(exit 1)
+
+$ search-cli open http://localhost:19345/
+✓ opened
+url: http://localhost:19345/
+title: Agent form
+- textbox "Name" [ref=e1]
+- combobox "Plan" [ref=e2]: Free
+- checkbox "I agree" [ref=e3]
+- button "Create account" [ref=e4]
+- link "Go next" [ref=e5]
+text:
+Sign up
+
+Name 
+
+Plan 
+Free
+Pro
+
+ I agree
+
+Create account
+
+Go next
+(exit 0)
+
+$ search-cli snapshot -i
+page: Agent form — http://localhost:19345/
+- textbox "Name" [ref=e1]
+- combobox "Plan" [ref=e2]: Free
+- checkbox "I agree" [ref=e3]
+- button "Create account" [ref=e4]
+- link "Go next" [ref=e5]
+(exit 0)
+
+$ search-cli batch --bail
+> fill @e1 "Ana Ruiz"
+✓ filled textbox "Name" [@e1] with "Ana Ruiz"
+changes:
+~ textbox "Name" [focused, ref=e1]: Ana Ruiz (was: textbox "Name")
+
+> select @e2 Pro
+✓ selected "Pro" in @e2
+changes:
+~ textbox "Name" [ref=e1]: Ana Ruiz (was: textbox "Name" [focused]: Ana Ruiz)
+~ combobox "Plan" [focused, ref=e2]: Pro (was: combobox "Plan": Free)
+
+> check @e3
+✓ checked checkbox "I agree"
+changes:
+~ combobox "Plan" [ref=e2]: Pro (was: combobox "Plan" [focused]: Pro)
+~ checkbox "I agree" [checked, focused, ref=e3] (was: checkbox "I agree")
+
+> click @e4
+✓ clicked button "Create account" [@e4]
+changes:
+~ checkbox "I agree" [checked, ref=e3] (was: checkbox "I agree" [checked, focused])
+~ button "Create account" [focused, ref=e4] (was: button "Create account")
++ button "Start tour" [ref=e6]
+(exit 0)
+
+$ search-cli get text #out
+Welcome Ana Ruiz on pro (agreed)
+(exit 0)
+
+$ search-cli type @e1 " Jr"
+✓ typed into textbox "Name" [@e1] with " Jr"
+changes:
+~ textbox "Name" [focused, ref=e1]: Ana Ruiz Jr (was: textbox "Name": Ana Ruiz)
+~ button "Create account" [ref=e4] (was: button "Create account" [focused])
+(exit 0)
+
+$ search-cli get value @e1
+Ana Ruiz Jr
+(exit 0)
+
+$ search-cli press Control+a @e1
+✓ pressed Control+a
+changes: none on the page's controls
+(exit 0)
+
+$ search-cli press Backspace
+✓ pressed Backspace
+changes:
+~ textbox "Name" [focused, ref=e1] (was: textbox "Name" [focused]: Ana Ruiz Jr)
+(exit 0)
+
+$ search-cli get value @e1
+
+(exit 0)
+
+$ search-cli screenshot "D:\a\Search\Search\out\screens\cli-screenshot-by-search-cli.png"
+✓ screenshot saved to D:\a\Search\Search\out\screens\cli-screenshot-by-search-cli.png
+(exit 0)
+
+$ search-cli --json tabs
+{"success":true,"data":[{"id":"t-c7e44b35","index":1,"title":"Settings","url":"search://settings","active":false,"pinned":false,"asleep":false,"space":"Personal","window":"main"},{"id":"t-2b7b07cd","index":2,"title":"Agent form","url":"http://localhost:19345/","active":true,"pinned":false,"asleep":false,"space":"Personal","window":"main"}]}
+(exit 0)
+
+$ search-cli click "text=Go next"
+✓ clicked link "Go next" [@e5]
+changes:
+url: http://localhost:19345/ → http://localhost:19345/next
+url: http://localhost:19345/next
+title: Next page
+- link "Back home" [ref=e7]
+text:
+Next
+
+You made it.
+
+Back home
+(exit 0)
+
+$ search-cli --json click @e1
+{"success":false,"error":"@e1 is from a page this tab has left (it navigated or reloaded). Run snapshot -i again","code":"vocab_superseded"}
+(exit 1)
+
+$ search-cli eval document.title
+Next page
+(exit 0)
+
+$ search-cli open search://settings
+✗ Agents can't open Search's own pages (Settings, Passwords, History…) (policy_refused)
+(exit 1)
+
+$ search-cli snapshot -i
+page: Next page — http://localhost:19345/next
+- link "Back home" [ref=e7]
+(exit 0)
+
+$ search-cli snapshot -i
+✗ Agent control is off. Turn on Settings › General › Let agents control Search, then run the command again (control_off)
+(exit 1)
+
