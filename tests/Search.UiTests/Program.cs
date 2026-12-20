@@ -2671,6 +2671,8 @@ try
     // Each space has two buttons (the column's foot and the top strip's); only the one on screen can be right-clicked.
     var workBtn = window.FindAllDescendants(cf => cf.ByAutomationId("Space-Work")).FirstOrDefault(e => { try { var r = e.BoundingRectangle; return r.Width > 4 && r.Height > 4 && !e.IsOffscreen; } catch { return false; } });
     AutomationElement? lockEntry = null;
+    // Read now: after the lock and unlock the button is drawn anew, and asking the old one for its place throws (0x80040201).
+    var workBtnAt = workBtn is null ? "none" : workBtn.BoundingRectangle.ToString();
     if (workBtn is not null) { Mouse.Click(CentreOf(workBtn), MouseButton.Right); Thread.Sleep(900); lockEntry = MenuEntry("Lock Space"); PressEl(lockEntry); Thread.Sleep(1000); }
     var lockOn = Trace6().Contains("space Work lock on") && DataText("spaces.json").Contains("\"locked\":true");
     Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.ALT, VirtualKeyShort.SHIFT, VirtualKeyShort.KEY_U); Thread.Sleep(1200);
@@ -2680,7 +2682,7 @@ try
     PressEl(cover); Thread.Sleep(2500);
     var spaceOpened = Trace6().Contains("unlock Work: yes") && LastTrace("space Work ").Contains("open");
     Step("Space menu › Lock Space, then Lock Spaces Now: the Work space hides behind a locked card; Unlock asks Windows Hello and shows its tabs again",
-        lockOn && lockedTraced && cover is not null && spaceOpened, $"space button: {workBtn?.BoundingRectangle}, menu item: {lockEntry is not null}, lock on: {lockOn}, cover: {cover is not null}, unlocked: {spaceOpened}, trace: {LastTrace("space Work")} · {lockedShot} · " + Shot("space-unlocked"));
+        lockOn && lockedTraced && cover is not null && spaceOpened, $"space button: {workBtnAt}, menu item: {lockEntry is not null}, lock on: {lockOn}, cover: {cover is not null}, unlocked: {spaceOpened}, trace: {LastTrace("space Work")} · {lockedShot} · " + Shot("space-unlocked"));
     WebKitSteps();
 }
 catch (SkipRest) { }
