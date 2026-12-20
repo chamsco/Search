@@ -66,8 +66,17 @@ public sealed class PrefsData
     public bool PinsAsRows { get; set; }
     /// <summary>Settings › Tabs › Close tabs left alone: days unattended before Search closes a tab and archives it; 0 never.</summary>
     public int CloseIdleDays { get; set; }
-    /// <summary>Settings › General › Little windows: a link from another app opens in a small window.</summary>
-    public bool LittleLinks { get; set; }
+    /// <summary>Settings › General › Little windows: a link from another app opens in a little window. On unless turned off
+    /// (a new name, so the old "littleLinks", off by default, doesn't keep it off).</summary>
+    public bool LittleWindows { get; set; } = true;
+    /// <summary>Settings › General › Keep Search in the tray: closing the last window leaves Search running, so its shortcut
+    /// and little windows are there at once. Quit from the tray icon's menu or with Ctrl+Shift+Q.</summary>
+    public bool StayInTray { get; set; } = true;
+    /// <summary>Settings › General › Close little windows left alone: hours before an unattended little window closes (its pages stay in History); 0 never.</summary>
+    public int LittleCloseHours { get; set; } = 6;
+    /// <summary>The size the last little window was given, for the next one; 0 is the starting size.</summary>
+    public double LittleWidth { get; set; }
+    public double LittleHeight { get; set; }
     /// <summary>Settings › Keyboard &amp; Mouse › Peek: Shift+click a link to see its page over this one.</summary>
     public bool Peek { get; set; } = true;
     /// <summary>Settings › Keyboard &amp; Mouse › Split View: tabs side by side, up to four.</summary>

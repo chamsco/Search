@@ -33,7 +33,9 @@ table { border-collapse: collapse; width: 100%; } td { padding: 7px 12px; border
     <div class="line"><div class="label">Suggestions from your search engine<small>Sent as you type; never for an address, never from a private tab</small></div><div class="switch" id="engineSuggests"></div></div>
     <div class="line"><div class="label">Site search with Tab<small>Type a site's name (youtube, wiki, github), press Tab, and search that site itself</small></div><div class="switch" id="siteSearch"></div></div>
     <div class="line"><div class="label">Sync with your other PCs<small id="syncFolder">Through a folder you choose: OneDrive, Dropbox, a shared disk. Spaces, pins, bookmarks and a few settings; never history, passwords or open tabs</small><small id="syncStatus" style="color:var(--muted)"></small></div><button id="syncPick" aria-label="Choose the sync folder">Choose folder…</button><button id="syncNow" aria-label="Sync now">Sync now</button><div class="switch" id="syncOn" role="switch" aria-label="Sync with your other PCs"></div></div>
-    <div class="line"><div class="label">Little windows<small>A link from another app opens in a small window with an Open in Search button</small></div><div class="switch" id="littleLinks"></div></div>
+    <div class="line"><div class="label">Little windows<small>Links from other apps open in a little window; Ctrl+Alt+L opens one from anywhere, Alt+Shift+click a link opens it in one. Open in moves the page into a space as it is</small></div><div class="switch" id="littleWindows" role="switch" aria-label="Little windows"></div></div>
+    <div class="line"><div class="label">Close little windows left alone<small>Their pages stay in History</small></div><select id="littleCloseHours" aria-label="Close little windows left alone"><option value="0">Never</option><option value="1">After an hour</option><option value="6">After 6 hours</option><option value="12">After 12 hours</option><option value="24">After a day</option></select></div>
+    <div class="line"><div class="label">Keep Search in the tray<small>Closing the last window leaves Search running, so little windows open at once. Quit from the tray icon</small></div><div class="switch" id="stayInTray" role="switch" aria-label="Keep Search in the tray"></div></div>
     <div class="line"><div class="label">Peek<small>Click a link with a key held to see its page over this one</small></div><div class="switch" id="peek"></div></div>
     <div class="line"><div class="label">Peek click<small>The keys held while clicking</small></div><select id="peekClick"><option value="shift">Shift+click</option><option value="altShift">Alt+Shift+click</option><option value="altCtrl">Alt+Ctrl+click</option></select></div>
     <div class="line"><div class="label">A peek stays with its tab<small>Another tab hides it; coming back shows it</small></div><div class="switch" id="peekStays"></div></div>
@@ -185,7 +187,7 @@ function show(id) { id = ['general','appearance','tabs','spaces','privacy','site
   document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === id)); document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.dataset.s === id)); }
 window.addEventListener('hashchange', () => show(location.hash.slice(1))); show(location.hash.slice(1));
 const set = (key, value) => host.send('settings.set', { key, value });
-for (const id of ['engineSuggests','askOn','startFresh','bookmarksBar','httpsUpgrade','blockTrackers','siteSearch','siteStylesOn','pinsAsRows','spacesOn','littleLinks','peek','peekStays','pinsPeek','splitView','altSplit','askHello','fillFromCard','agentControl']) { const el = document.getElementById(id); el.onclick = () => { el.classList.toggle('on'); set(id, el.classList.contains('on')); }; }
+for (const id of ['engineSuggests','askOn','startFresh','bookmarksBar','httpsUpgrade','blockTrackers','siteSearch','siteStylesOn','pinsAsRows','spacesOn','littleWindows','stayInTray','peek','peekStays','pinsPeek','splitView','altSplit','askHello','fillFromCard','agentControl']) { const el = document.getElementById(id); el.onclick = () => { el.classList.toggle('on'); set(id, el.classList.contains('on')); }; }
 document.getElementById('peekClick').onchange = e => set('peekClick', e.target.value);
 document.getElementById('ask').onchange = e => set('ask', e.target.value);
 document.getElementById('engine').onchange = e => { set('engine', e.target.value); document.getElementById('customLine').style.display = e.target.value === 'Custom' ? '' : 'none'; };
@@ -229,6 +231,7 @@ document.getElementById('styleSave').onclick = () => { host.send('styles.set', {
 document.getElementById('styleList').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.act === 'del') host.send('styles.set', { host: b.dataset.h, css: '' }); else { document.getElementById('styleHost').value = b.dataset.h; document.getElementById('styleCss').value = b.dataset.c; } };
 host.on('styles', m => { document.getElementById('styleList').innerHTML = m.items.map(s => `<div class="line"><div class="label">${esc(s.host)}<small class="path">${esc(s.css.slice(0, 80))}</small></div><button data-act="edit" data-h="${esc(s.host)}" data-c="${esc(s.css)}">Edit</button><button class="icon" data-act="del" data-h="${esc(s.host)}" title="Remove">&#xE74D;</button></div>`).join(''); });
 document.getElementById('closeIdleDays').onchange = e => set('closeIdleDays', +e.target.value);
+document.getElementById('littleCloseHours').onchange = e => set('littleCloseHours', +e.target.value);
 document.querySelectorAll('#layout button').forEach(b => b.onclick = () => { set('layout', b.dataset.v); markLayout(b.dataset.v); });
 function markLayout(v) { document.querySelectorAll('#layout button').forEach(x => x.classList.toggle('on', x.dataset.v === v)); }
 let S = null;
@@ -264,8 +267,8 @@ document.getElementById('profileList').addEventListener('click', e => { const id
 host.on('cleared', m => { document.getElementById('cleared').textContent = m.text; toast(m.text); });
 host.on('update', m => document.getElementById('updateText').textContent = m.text);
 host.on('settings', m => {
-  markLayout(m.layout); drawSpaces(m); document.getElementById('closeIdleDays').value = String(m.closeIdleDays);
-  for (const id of ['engineSuggests','askOn','startFresh','bookmarksBar','httpsUpgrade','blockTrackers','siteSearch','siteStylesOn','pinsAsRows','spacesOn','littleLinks','peek','peekStays','pinsPeek','splitView','altSplit','askHello','fillFromCard','agentControl']) document.getElementById(id).classList.toggle('on', !!m[id]);
+  markLayout(m.layout); drawSpaces(m); document.getElementById('closeIdleDays').value = String(m.closeIdleDays); document.getElementById('littleCloseHours').value = String(m.littleCloseHours);
+  for (const id of ['engineSuggests','askOn','startFresh','bookmarksBar','httpsUpgrade','blockTrackers','siteSearch','siteStylesOn','pinsAsRows','spacesOn','littleWindows','stayInTray','peek','peekStays','pinsPeek','splitView','altSplit','askHello','fillFromCard','agentControl']) document.getElementById(id).classList.toggle('on', !!m[id]);
   document.getElementById('peekClick').value = m.peekClick;
   document.getElementById('proxyMode').value = m.proxyMode; document.getElementById('proxyServer').value = m.proxyServer || '';
   showProxy(m.proxyMode); document.getElementById('proxyUser').value = m.proxyUser || ''; document.getElementById('proxyPassword').placeholder = m.proxyHasPassword ? 'Kept — type to change' : '';

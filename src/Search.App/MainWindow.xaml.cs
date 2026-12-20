@@ -94,19 +94,11 @@ public partial class MainWindow : Window
 
     // MARK: - start and session
 
-    /// <summary>
-    /// Scroll boxes inside pages get Edge's overlay bars (thin, over the content, fading), with Chromium's names for the same as a fallback.
-    /// The page's own scrollbar is drawn by ScrollbarScript instead.
-    /// </summary>
-    const string ThinScrollbars = "--enable-features=msOverlayScrollbarWinStyle,msOverlayScrollbarWinStyleAnimation,OverlayScrollbar,FluentOverlayScrollbar";
-
     async Task StartAsync(string? open)
     {
-        var data = Store.File("Engine");
         try
         {
-            environment = await CoreWebView2Environment.CreateAsync(null, data,
-                new CoreWebView2EnvironmentOptions { AreBrowserExtensionsEnabled = true, AdditionalBrowserArguments = $"{Proxy.Argument(Shared.Prefs.Data.ProxyMode, Shared.Prefs.Data.ProxyServer)} {ThinScrollbars}".Trim() });
+            environment = await WebEngine.Get();
         }
         catch (WebView2RuntimeNotFoundException)
         {
@@ -150,6 +142,7 @@ public partial class MainWindow : Window
         else Select(all[Math.Clamp(shape?.Active ?? 0, 0, all.Count - 1)]);
         if (persistent && windowId == Guid.Empty) StartUpdates();
         SweepIdle();
+        Started.TrySetResult();
     }
 
     IEnumerable<Tab> Ordered() => pins.Concat(tabs);
@@ -278,7 +271,8 @@ public partial class MainWindow : Window
     async Task Attach(Tab t, WebView2 view, bool navigate)
     {
         var storeName = StoreNameOf(t);
-        if (storeName is null) await view.EnsureCoreWebView2Async(environment);
+        if (view.CoreWebView2 is not null) { /* a page brought in from a little window: already running, in the same engine */ }
+        else if (storeName is null) await view.EnsureCoreWebView2Async(environment);
         else
         {
             var options = environment!.CreateCoreWebView2ControllerOptions();
@@ -910,8 +904,8 @@ public partial class MainWindow : Window
         }
         AddGroupItems(menu, t, (h, a, on) => Item(h, a, null, on));
         menu.Items.Add(Item("Duplicate", () => Duplicate(t), enabled: !t.IsBlank));
-        if (Shared.Prefs.Data.LittleLinks && !t.IsPin)
-            menu.Items.Add(Item("Open in Small Window", () => { var url = t.Url; Close(t); OpenLittle(url); }, enabled: !t.IsBlank && !t.IsInternal));
+        if (Shared.Prefs.Data.LittleWindows && !t.IsPin)
+            menu.Items.Add(Item("Open in Little Window", () => { var url = t.Url; var home = Shared.Book.Spaces.FirstOrDefault(x => x.Id == t.SpaceId) ?? space; Close(t); Little.Open(url, home); }, enabled: !t.IsBlank && !t.IsInternal));
         menu.Items.Add(Item("Copy Address", () => Clipboard.SetText(t.Url), "Ctrl+Shift+C", enabled: !t.IsBlank));
         menu.Items.Add(Item("Copy as Markdown Link", () => Clipboard.SetText($"[{t.Label}]({t.Url})"), enabled: !t.IsBlank));
         menu.Items.Add(Item("Copy Clean Link", () => CopyCleanLink(t), "Ctrl+Alt+Shift+C", enabled: !t.IsBlank));
