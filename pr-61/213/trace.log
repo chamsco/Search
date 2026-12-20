@@ -1,0 +1,63 @@
+[01:03:54.736] little: Ctrl+Alt+L works from anywhere
+[01:03:54.976] ask switch shown
+[01:03:55.037] stage shows 1 page(s) in Personal, live https://example.org/ (Chromium)
+[01:03:55.038] pill shows https://example.org/
+[01:03:55.040] space Personal open
+[01:03:55.193] top bar shown (pill 380 px)
+[01:03:55.425] stage check: 1 visible (native 1) in Personal, live https://example.org/: https://example.org/
+[01:04:04.365] bookmarked 5 tab(s) in Personal tabs, 20 Dec
+[01:04:05.846] history exported: 1 page(s) to Search history 2026-12-20.csv
+[01:04:08.246] window on top on
+[01:04:13.037] window on top off
+[01:04:18.421] close below 3 tab(s)
+[01:04:22.140] close above 1 tab(s)
+[01:04:22.181] stage shows 1 page(s) in Personal, live https://example.com/ (Chromium)
+[01:04:22.183] pill shows https://example.com/
+[01:04:22.221] stage check: 1 visible (native 1) in Personal, live https://example.com/: https://example.com/
+[01:04:24.687] stage shows 0 page(s) in Personal, live blank (Chromium)
+[01:04:24.688] pill shows 
+[01:04:24.700] mode pill 28 tall in a field row of 28
+[01:04:24.742] top bar hidden (pill 380 px)
+[01:04:24.816] stage check: 0 visible (native 0) in Personal, live blank: 
+[01:04:26.481] stage shows 1 page(s) in Personal, live http://localhost:5999/ (Chromium)
+[01:04:26.485] pill shows http://localhost:5999/
+[01:04:26.564] top bar shown (pill 380 px)
+[01:04:26.624] stage check: 1 visible (native 1) in Personal, live http://localhost:5999/: http://localhost:5999/
+[01:04:26.714] error page shown for http://localhost:5999/: Unknown
+[01:04:27.663] error page shown for http://localhost:5999/: ConnectionAborted
+[01:04:28.013] stage shows 0 page(s) in Personal, live blank (Chromium)
+[01:04:28.013] pill shows 
+[01:04:28.035] top bar hidden (pill 380 px)
+[01:04:28.080] error page shown for http://localhost:5999/: Unknown
+[01:04:28.089] stage check: 0 visible (native 0) in Personal, live blank: 
+[01:04:29.924] stage shows 1 page(s) in Personal, live https://github.com/chamsco/Search/archive/refs/heads/main.zip (Chromium)
+[01:04:29.924] pill shows https://github.com/chamsco/Search/archive/refs/heads/main.zip
+[01:04:29.972] top bar shown (pill 380 px)
+[01:04:30.016] stage check: 1 visible (native 1) in Personal, live https://github.com/chamsco/Search/archive/refs/heads/main.zip: https://github.com/chamsco/Search/archive/refs/heads/main.zip
+[01:04:30.223] error page shown for about:blank: ConnectionAborted
+[01:04:30.910] trove saved file "Search-main (1).zip" under Archives
+[01:04:30.910] trove nudge
+[01:04:40.210] stage shows 0 page(s) in Personal, live blank (Chromium)
+[01:04:40.210] pill shows 
+[01:04:40.239] top bar hidden (pill 380 px)
+[01:04:40.283] stage check: 0 visible (native 0) in Personal, live blank: 
+[01:04:42.212] stage shows 1 page(s) in Personal, live https://github.com/chamsco/Search/archive/refs/heads/main.zip (Chromium)
+[01:04:42.212] pill shows https://github.com/chamsco/Search/archive/refs/heads/main.zip
+[01:04:42.266] top bar shown (pill 380 px)
+[01:04:42.306] stage check: 1 visible (native 1) in Personal, live https://github.com/chamsco/Search/archive/refs/heads/main.zip: https://github.com/chamsco/Search/archive/refs/heads/main.zip
+[01:04:42.336] download again asked: Search-main (1).zip
+[01:04:42.366] error page shown for about:blank: ConnectionAborted
+[01:04:42.882] download again answer: 2
+[01:04:46.752] stage shows 0 page(s) in Work, live blank (Chromium)
+[01:04:46.752] pill shows 
+[01:04:46.754] space Work open
+[01:04:46.778] top bar hidden (pill 380 px)
+[01:04:46.837] stage check: 0 visible (native 0) in Work, live blank: 
+[01:04:51.240] space Work lock on
+[01:04:51.241] space Work open
+[01:04:52.237] spaces locked now
+[01:04:52.237] space Work locked
+[01:04:54.528] unlock Work: yes
+[01:04:54.528] space Work open
+[01:04:54.528] stage shows 0 page(s) in Work, live blank (Chromium)
+[01:04:54.572] stage check: 0 visible (native 0) in Work, live blank: 
