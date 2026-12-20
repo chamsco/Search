@@ -1938,7 +1938,7 @@ try
         {
             // The App section has grown (Trove, Little Window…), so New Tab sits below the fold on CI's 1024×768 screen:
             // bring it up first, or the click lands on the taskbar (the clock opens Windows' notification panel).
-            for (var scrolls = 0; scrolls < 8 && OnPage("New Tab key") is { } below && (below.IsOffscreen || below.BoundingRectangle.Bottom > window.BoundingRectangle.Bottom - 80); s++)
+            for (var scrolls = 0; scrolls < 8 && OnPage("New Tab key") is { } below && (below.IsOffscreen || below.BoundingRectangle.Bottom > window.BoundingRectangle.Bottom - 80); scrolls++)
             {
                 Mouse.MoveTo(new Point(window.BoundingRectangle.Left + window.BoundingRectangle.Width / 2, window.BoundingRectangle.Top + window.BoundingRectangle.Height / 2));
                 Mouse.Scroll(-3);
