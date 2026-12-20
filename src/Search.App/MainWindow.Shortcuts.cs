@@ -69,8 +69,8 @@ public partial class MainWindow
             case "edit.copyCleanLink": CopyCleanLink(); break;
 
             case "view.fold": ToggleSide(); break;
-            case "view.reload": core?.Reload(); break;
-            case "view.reloadOrigin": core?.CallDevToolsProtocolMethodAsync("Page.reload", "{\"ignoreCache\":true}"); break;
+            case "view.reload": PageReload(); break;
+            case "view.reloadOrigin": PageReload(fromOrigin: true); break;
             case "view.reader": ToggleReader(); break;
             case "view.float": PictureInPicture(); break;
             case "view.zoomIn": Zoom(1); break;
@@ -87,8 +87,9 @@ public partial class MainWindow
             case "history.export": ExportHistory(); break;
             case "spaces.lockNow": LockNow(); break;
 
-            case "tabs.back": if (core?.CanGoBack == true) core.GoBack(); break;
-            case "tabs.forward": if (core?.CanGoForward == true) core.GoForward(); break;
+            case "tabs.back": PageBack(); break;
+            case "tabs.forward": PageForward(); break;
+            case "tabs.switchEngine": if (live is not { IsBlank: false, IsInternal: false }) return false; _ = SwitchEngine(live); break;
             case "tabs.next": Cycle(1); break;
             case "tabs.previous": Cycle(-1); break;
             case "tabs.split": SplitKey(); break;

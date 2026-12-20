@@ -98,6 +98,7 @@ public static class Commands
         new("tabs.closeOthers", "Close Other Tabs", CommandSection.Tabs, null),
         new("tabs.closeAbove", "Close Tabs Above", CommandSection.Tabs, null),
         new("tabs.closeBelow", "Close Tabs Below", CommandSection.Tabs, null),
+        new("tabs.switchEngine", "Switch Web Engine (Chromium / WebKit)", CommandSection.Tabs, K("K", shift: true)),
 
         new("bookmarks.add", "Add This Page", CommandSection.Bookmarks, K("B", shift: true)),
         new("bookmarks.bar", "Show Bookmarks Bar", CommandSection.Bookmarks, K("B", alt: true)),

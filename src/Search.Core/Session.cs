@@ -27,6 +27,8 @@ public sealed class SessionEntry
     public Guid? Group { get; set; }
     /// <summary>For a pin, the folder among the pinned rows it is in.</summary>
     public Guid? Folder { get; set; }
+    /// <summary>The web engine you switched the tab to by hand (Chromium, WebKit); none leaves it to the site and Auto.</summary>
+    public string? Engine { get; set; }
 }
 
 public sealed class SessionShape

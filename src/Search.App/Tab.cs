@@ -18,7 +18,7 @@ public sealed class Tab : INotifyPropertyChanged
     public Guid SpaceId { get; set; }
 
     string url = "";
-    public string Url { get => url; set { if (Set(ref url, value)) { Raise(nameof(IsBlank)); Raise(nameof(Label)); Raise(nameof(Monogram)); Raise(nameof(Glyph)); Raise(nameof(IsInternal)); Raise(nameof(HasGlyph)); Raise(nameof(ShowsLetter)); } } }
+    public string Url { get => url; set { if (Set(ref url, value)) { Raise(nameof(IsBlank)); Raise(nameof(Label)); Raise(nameof(Monogram)); Raise(nameof(Glyph)); Raise(nameof(IsInternal)); Raise(nameof(HasGlyph)); Raise(nameof(ShowsLetter)); Raise(nameof(CanSwitchEngine)); } } }
 
     string title = "";
     public string Title { get => title; set { if (Set(ref title, value)) Raise(nameof(Label)); } }
@@ -52,8 +52,26 @@ public sealed class Tab : INotifyPropertyChanged
     public bool CanGoForward { get => canGoForward; set => Set(ref canGoForward, value); }
     bool canGoForward;
 
+    /// <summary>The page when Chromium draws it.</summary>
     public WebView2? View { get; set; }
-    public bool Asleep => View is null;
+    /// <summary>The page when WebKit draws it.</summary>
+    public WebKit.WebKitView? Kit { get; set; }
+    /// <summary>Whichever engine's page it holds (both are windows hosted in WPF).</summary>
+    public System.Windows.Interop.HwndHost? Page => (System.Windows.Interop.HwndHost?)View ?? Kit;
+    public bool Asleep => View is null && Kit is null;
+
+    /// <summary>The engine you switched this tab to by hand; null leaves it to the site's choice and Auto.</summary>
+    public Renderer? Chosen { get; set; }
+
+    Renderer engine;
+    /// <summary>The engine drawing the page now (or that will, once it wakes).</summary>
+    public Renderer Engine { get => engine; set { if (Set(ref engine, value)) { Raise(nameof(IsWebKit)); Raise(nameof(EngineMark)); Raise(nameof(EngineTip)); } } }
+    public bool IsWebKit => engine == Renderer.WebKit;
+    /// <summary>A web site, and WebKit is installed: the row offers the other engine.</summary>
+    public bool CanSwitchEngine => !IsBlank && !IsInternal && MainWindow.WebKitReady && Renderers.SiteOf(url).Length > 0;
+    /// <summary>The engine's mark on the tab's row.</summary>
+    public string EngineMark => engine == Renderer.WebKit ? "WK" : "CR";
+    public string EngineTip => engine == Renderer.WebKit ? "WebKit draws this tab. Click for Chromium (Ctrl+Shift+K)" : "Chromium draws this tab. Click for WebKit (Ctrl+Shift+K)";
 
     Guid? groupId;
     /// <summary>The tab group it is in.</summary>
@@ -129,12 +147,14 @@ public sealed class Tab : INotifyPropertyChanged
 
     public SessionEntry ToEntry() => new()
     {
-        Url = url, Title = title, PinId = pinId, Home = Home, Name = name, LastSeen = LastSeen, Group = groupId, Folder = FolderId,
+        Url = url, Title = title, PinId = pinId, Home = Home, Name = name, LastSeen = LastSeen, Group = groupId, Folder = FolderId, Engine = Chosen?.ToString(),
     };
 
     public static Tab From(SessionEntry e) => new()
     {
         url = e.Url, title = e.Title, pinId = e.PinId, Home = e.Home, name = e.Name, LastSeen = e.LastSeen ?? DateTime.UtcNow, groupId = e.Group, FolderId = e.Folder,
+        Chosen = Enum.TryParse<Renderer>(e.Engine, out var r) ? r : null,
+        engine = Enum.TryParse<Renderer>(e.Engine, out var r2) ? r2 : Renderer.Chromium,
     };
 
     public event PropertyChangedEventHandler? PropertyChanged;
