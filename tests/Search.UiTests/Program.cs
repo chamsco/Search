@@ -19,7 +19,7 @@ var outDir = Directory.CreateDirectory(args[1]).FullName;
 var data = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "search-ui-" + Guid.NewGuid().ToString("N")[..8])).FullName;
 // Search stays in the tray and opens outside links in little windows unless told otherwise; the steps that close and
 // open it again, or hand it links, want the old ways, and the little-window steps turn them on for themselves.
-File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"stayInTray\":false,\"littleWindows\":false,\"stayInTray\":false,\"littleWindows\":false}");
+File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"stayInTray\":false,\"littleWindows\":false}");
 var steps = new List<string>();
 var failures = 0;
 var shot = 0;
@@ -56,6 +56,7 @@ Application Launch()
     if (showUpdate is not null) psi.Environment["SEARCH_TEST_SHOW_UPDATE"] = showUpdate;
     if (importLocal is not null) psi.Environment["SEARCH_IMPORT_LOCALAPPDATA"] = importLocal;
     if (importRoaming is not null) psi.Environment["SEARCH_IMPORT_APPDATA"] = importRoaming;
+    psi.Environment["SEARCH_TEST_SAVE_DIR"] = data;
     return Application.Launch(psi);
 }
 
@@ -135,7 +136,7 @@ try
         });
         var wkOrigin = $"http://localhost:{wkPort}";
         data = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "search-ui-wk-" + Guid.NewGuid().ToString("N")[..8])).FullName;
-        File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"httpsUpgrade\":false}");
+        File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"stayInTray\":false,\"littleWindows\":false,\"httpsUpgrade\":false}");
         File.WriteAllText(Path.Combine(data, "session.json"), "{\"tabs\":[{\"url\":\"" + wkOrigin + "/setcookie\",\"title\":\"\"}],\"active\":0}");
         app = Launch();
         window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
@@ -2554,6 +2555,120 @@ try
         agentServer.Stop();
     }
     server.Stop();
+
+    // ---- wave A: small habits from Search 1.0.25-1.0.29 and Zen ----
+    Quit();
+    data = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "search-ui-wa-" + Guid.NewGuid().ToString("N")[..8])).FullName;
+    var workA = Guid.NewGuid();
+    File.WriteAllText(Path.Combine(data, "prefs.json"), "{\"stayInTray\":false,\"littleWindows\":false,\"spacesOn\":true}");
+    File.WriteAllText(Path.Combine(data, "spaces.json"),
+        "[{\"id\":\"00000000-0000-0000-0000-000000000001\",\"name\":\"Personal\"},{\"id\":\"" + workA + "\",\"name\":\"Work\",\"colour\":1,\"icon\":0}]");
+    File.WriteAllText(Path.Combine(data, "session.json"), "{\"tabs\":[" + string.Join(",", new[] { "example.org", "example.com", "example.net", "example.edu", "www.example.com" }.Select(h => "{\"url\":\"https://" + h + "/\",\"title\":\"Example Domain\"}")) + "],\"active\":0}");
+    File.WriteAllText(Path.Combine(data, "shortcuts.json"), "{\"bookmarks.allTabs\":\"Ctrl+Alt+Shift+B\",\"history.export\":\"Ctrl+Alt+Shift+H\",\"view.onTop\":\"Ctrl+Alt+Shift+O\",\"spaces.lockNow\":\"Ctrl+Alt+Shift+U\"}");
+    app = Launch();
+    window = app.GetMainWindow(automation, TimeSpan.FromSeconds(30));
+    // Not maximised: on the runner's 1024x768 screen a maximised window's foot (the space buttons) lies under the taskbar.
+    try { window.Patterns.Transform.Pattern.Move(0, 0); window.Patterns.Transform.Pattern.Resize(1020, 700); } catch { }
+    Thread.Sleep(8000);
+    int TabsInSession() { try { using var d = System.Text.Json.JsonDocument.Parse(SessionText()); return d.RootElement.GetProperty("tabs").GetArrayLength(); } catch { return -1; } }
+    string LastTrace(string what) => Trace6().Split('\n').LastOrDefault(l => l.Contains(what))?.Trim() ?? "";
+    AutomationElement? Anyone(string name) { try { return automation.GetDesktop().FindFirstDescendant(cf => cf.ByName(name)); } catch { return null; } }
+    void PressEl(AutomationElement? el) { if (el is null) return; try { el.Patterns.Invoke.Pattern.Invoke(); } catch { Mouse.Click(CentreOf(el)); } }
+
+    // Bookmark All Tabs: a question names the folder; Save puts every tab in it.
+    Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.ALT, VirtualKeyShort.SHIFT, VirtualKeyShort.KEY_B);
+    var askShown = Await(() => Anyone("Bookmark All Tabs") is not null, 5000);
+    var askShot = Shot("bookmark-all-tabs");
+    Keyboard.Press(VirtualKeyShort.RETURN); Thread.Sleep(1500);
+    var marks = DataText("bookmarks.json");
+    var inFolder = System.Text.RegularExpressions.Regex.Matches(marks, "example\\.").Count;
+    Step("Bookmark All Tabs: asks for a folder name, Save puts the space's 5 tabs in a new folder", askShown && marks.Contains("Personal tabs") && inFolder >= 5, $"asked: {askShown}, bookmarks with example.*: {inFolder}, trace: {LastTrace("bookmarked")} · {askShot}");
+
+    // Export History: a CSV with a line per page (the save dialog is skipped in tests).
+    Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.ALT, VirtualKeyShort.SHIFT, VirtualKeyShort.KEY_H); Thread.Sleep(1500);
+    var csv = Directory.GetFiles(data, "Search history*.csv").FirstOrDefault();
+    var csvText = csv is null ? "" : File.ReadAllText(csv);
+    Step("Export History: saves every page in History as a CSV (title, address, visits, last visited)", (csvText.StartsWith("\uFEFFTitle,Address") || csvText.StartsWith("Title,Address")) && csvText.Contains("example"),
+        $"{(csv is null ? "no file" : Path.GetFileName(csv))}: {csvText.Split('\n').Length - 1} line(s); {LastTrace("history exported")}");
+
+    // Keep Window on Top, by its key (also in the window's system menu).
+    Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.ALT, VirtualKeyShort.SHIFT, VirtualKeyShort.KEY_O); Thread.Sleep(600);
+    var onTop = LastTrace("window on top").EndsWith("on");
+    Keyboard.TypeSimultaneously(VirtualKeyShort.ALT, VirtualKeyShort.SPACE); Thread.Sleep(900);
+    var sysItem = MenuEntry("Keep Window on Top");
+    var sysShot = Shot("keep-on-top-menu");
+    // The window menu is Win32's own and UIA doesn't always list its items: ours is its last item, so Up (which wraps to the foot) then Enter picks it.
+    var viaKeys = sysItem is null;
+    if (sysItem is not null) PressEl(sysItem);
+    else { Keyboard.Press(VirtualKeyShort.UP); Keyboard.Release(VirtualKeyShort.UP); Thread.Sleep(250); Keyboard.Press(VirtualKeyShort.RETURN); Keyboard.Release(VirtualKeyShort.RETURN); }
+    Thread.Sleep(700);
+    var offAgain = LastTrace("window on top").EndsWith("off");
+    if (!offAgain) { Keyboard.Press(VirtualKeyShort.ESCAPE); Keyboard.Release(VirtualKeyShort.ESCAPE); Thread.Sleep(300); } // never leave the menu's modal loop open for the steps after
+    Step("Keep Window on Top: its key puts the window above others; the window menu has it too and turns it off again", onTop && offAgain, $"on: {onTop}, menu item {(viaKeys ? "picked by keyboard (not in the UIA tree)" : "found in UIA")}, off again: {offAgain} · {sysShot}");
+
+    // Open in Another Browser: the tab's menu lists the browsers Windows has.
+    var rowsA = RowPoints();
+    Mouse.Click(rowsA[0], MouseButton.Right); Thread.Sleep(900);
+    var elsewhereItem = MenuEntry("Open in Another Browser");
+    var browsers = new List<string>();
+    if (elsewhereItem is not null) { Mouse.MoveTo(CentreOf(elsewhereItem)); Thread.Sleep(900); try { browsers = elsewhereItem.FindAllChildren(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.MenuItem)).Select(m => m.Name).ToList(); } catch { } }
+    var elsewhereShot = Shot("open-in-another-browser");
+    Keyboard.Press(VirtualKeyShort.ESCAPE); Thread.Sleep(300); Keyboard.Press(VirtualKeyShort.ESCAPE); Thread.Sleep(500);
+    Step("A tab's menu › Open in Another Browser lists the browsers installed on this PC", elsewhereItem is not null && browsers.Count > 0, $"browsers: {string.Join(", ", browsers)} · {elsewhereShot}");
+
+    // Close Tabs Below, then Above, from a tab's menu.
+    var waTabs0 = TabsInSession();
+    Choose(RowPoints()[1], "Close Tabs Below"); Thread.Sleep(1500);
+    var afterBelow = TabsInSession();
+    var belowShot = Shot("close-tabs-below");
+    Choose(RowPoints()[1], "Close Tabs Above"); Thread.Sleep(1500);
+    var afterAbove = TabsInSession();
+    Step("A tab's menu › Close Tabs Below, then Close Tabs Above: only that tab is left", waTabs0 == 5 && afterBelow == 2 && afterAbove == 1, $"tabs {waTabs0} → {afterBelow} → {afterAbove} · {belowShot} · " + Shot("close-tabs-above"));
+
+    // A page that never came: Search's own error page, with Try again.
+    Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_T); Thread.Sleep(800);
+    Keyboard.Type("http://localhost:5999/"); Keyboard.Press(VirtualKeyShort.RETURN);
+    var errorShown = Await(() => Trace6().Contains("error page shown"), 15000);
+    Thread.Sleep(800);
+    var tryAgainSeen = Await(() => Anyone("Try again") is not null, 4000);
+    Step("A page that can't be reached shows Search's own error page: heading, the address, a hint for a local server, Try again", errorShown && tryAgainSeen, $"{LastTrace("error page")}; Try again button: {tryAgainSeen} · " + Shot("error-page"));
+    PressEl(Anyone("Try again"));
+    var againShown = Await(() => Trace6().Split('\n').Count(l => l.Contains("error page shown")) >= 2, 12000);
+    Step("Try again loads the address again (still nothing there: the error page comes back)", againShown, LastTrace("error page"));
+
+    // A file downloaded twice: the second time asks first.
+    var dlA = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+    int Zips() => Directory.Exists(dlA) ? Directory.GetFiles(dlA, "Search-main*.zip").Length : 0;
+    Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_T); Thread.Sleep(800);
+    Keyboard.Type("https://github.com/chamsco/Search/archive/refs/heads/main.zip"); Keyboard.Press(VirtualKeyShort.RETURN);
+    Thread.Sleep(10000);
+    Keyboard.Press(VirtualKeyShort.ESCAPE); Mouse.Click(new Point(640, 420)); Thread.Sleep(500);
+    var zipsBefore = Zips();
+    Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_T); Thread.Sleep(800);
+    Keyboard.Type("https://github.com/chamsco/Search/archive/refs/heads/main.zip"); Keyboard.Press(VirtualKeyShort.RETURN);
+    var twice = Await(() => Anyone("Download Again") is not null, 15000);
+    var twiceShot = Shot("download-again");
+    if (twice) PressEl(Anyone("Cancel"));
+    Thread.Sleep(3000);
+    Step("A file already downloaded (still in Downloads): opening its link again asks Download Again / Show in Folder / Cancel; Cancel downloads nothing",
+        twice && LastTrace("download again answer").EndsWith("2") && Zips() == zipsBefore, $"asked: {twice}, answer: {LastTrace("download again answer")}, zips {zipsBefore} → {Zips()} · {twiceShot}");
+    Keyboard.Press(VirtualKeyShort.ESCAPE); Mouse.Click(new Point(640, 420)); Thread.Sleep(500);
+
+    // Lock a space: its tabs hide until Windows Hello says it's you (no Hello on the CI machine, so it opens at once).
+    ToSpace(2);
+    // Each space has two buttons (the column's foot and the top strip's); only the one on screen can be right-clicked.
+    var workBtn = window.FindAllDescendants(cf => cf.ByAutomationId("Space-Work")).FirstOrDefault(e => { try { var r = e.BoundingRectangle; return r.Width > 4 && r.Height > 4 && !e.IsOffscreen; } catch { return false; } });
+    AutomationElement? lockEntry = null;
+    if (workBtn is not null) { Mouse.Click(CentreOf(workBtn), MouseButton.Right); Thread.Sleep(900); lockEntry = MenuEntry("Lock Space"); PressEl(lockEntry); Thread.Sleep(1000); }
+    var lockOn = Trace6().Contains("space Work lock on") && DataText("spaces.json").Contains("\"locked\":true");
+    Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.ALT, VirtualKeyShort.SHIFT, VirtualKeyShort.KEY_U); Thread.Sleep(1200);
+    var cover = window.FindFirstDescendant(cf => cf.ByAutomationId("UnlockSpace"));
+    var lockedShot = Shot("space-locked");
+    var lockedTraced = LastTrace("space Work ").Contains("locked");
+    PressEl(cover); Thread.Sleep(2500);
+    var spaceOpened = Trace6().Contains("unlock Work: yes") && LastTrace("space Work ").Contains("open");
+    Step("Space menu › Lock Space, then Lock Spaces Now: the Work space hides behind a locked card; Unlock asks Windows Hello and shows its tabs again",
+        lockOn && lockedTraced && cover is not null && spaceOpened, $"space button: {workBtn?.BoundingRectangle}, menu item: {lockEntry is not null}, lock on: {lockOn}, cover: {cover is not null}, unlocked: {spaceOpened}, trace: {LastTrace("space Work")} · {lockedShot} · " + Shot("space-unlocked"));
     WebKitSteps();
 }
 catch (SkipRest) { }

@@ -81,6 +81,7 @@ public static class Commands
         new("view.fullScreen", "Full Screen", CommandSection.View, K("F11", ctrl: false)),
         new("view.screenshot", "Take Screenshot", CommandSection.View, null),
         new("view.style", "Edit Site Style…", CommandSection.View, null),
+        new("view.onTop", "Keep Window on Top", CommandSection.View, null),
 
         new("tabs.back", "Back", CommandSection.Tabs, K("Left", ctrl: false, alt: true)),
         new("tabs.forward", "Forward", CommandSection.Tabs, K("Right", ctrl: false, alt: true)),
@@ -97,19 +98,24 @@ public static class Commands
         new("tabs.copyMarkdown", "Copy as Markdown Link", CommandSection.Tabs, null),
         new("tabs.closeOthers", "Close Other Tabs", CommandSection.Tabs, null),
         new("tabs.switchEngine", "Switch Web Engine (Chromium / WebKit)", CommandSection.Tabs, K("K", shift: true)),
+        new("tabs.closeAbove", "Close Tabs Above", CommandSection.Tabs, null),
+        new("tabs.closeBelow", "Close Tabs Below", CommandSection.Tabs, null),
 
         new("bookmarks.add", "Add This Page", CommandSection.Bookmarks, K("B", shift: true)),
         new("bookmarks.bar", "Show Bookmarks Bar", CommandSection.Bookmarks, K("B", alt: true)),
+        new("bookmarks.allTabs", "Bookmark All Tabs…", CommandSection.Bookmarks, null),
 
         new("history.show", "Show History…", CommandSection.History, K("Y")),
         new("history.downloads", "Downloads…", CommandSection.History, K("J", shift: true)),
         new("history.clearData", "Clear Browsing Data…", CommandSection.History, K("Delete", shift: true)),
+        new("history.export", "Export History…", CommandSection.History, null),
     }.Concat(Enumerable.Range(1, 9).Select(n =>
         new Command($"spaces.{n}", $"Space {n}", CommandSection.Spaces, K(n.ToString(), alt: true))))
         .Concat(new[]
         {
             new Command("spaces.next", "Next Space", CommandSection.Spaces, null),
             new Command("spaces.previous", "Previous Space", CommandSection.Spaces, null),
+            new Command("spaces.lockNow", "Lock Spaces Now", CommandSection.Spaces, null),
         }).ToList();
 
     public static Command? Find(string id) => All.FirstOrDefault(c => c.Id == id);
