@@ -136,7 +136,7 @@ public partial class MainWindow
                 core.RemoveScriptToExecuteOnDocumentCreated(old.Id);
             }
             linkScripts[t.Id] = (await core.AddScriptToExecuteOnDocumentCreatedAsync(src), src);
-            _ = core.ExecuteScriptAsync(src);
+            Quietly(core.ExecuteScriptAsync(src));
         }
         catch (Exception e) { App.Log(e); }
     }

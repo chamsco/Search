@@ -276,7 +276,7 @@ public partial class MainWindow
         {
             var css = Shared.Prefs.Data.SiteStylesOn ? Shared.Styles.For(core.Source) : "";
             var js = "(() => { let s = document.getElementById('__search_style'); const css = " + JsonSerializer.Serialize(css) + "; if (!css) { s?.remove(); return; } if (!s) { s = document.createElement('style'); s.id = '__search_style'; (document.head || document.documentElement).appendChild(s); } s.textContent = css; })()";
-            _ = core.ExecuteScriptAsync(js);
+            Quietly(core.ExecuteScriptAsync(js));
             if (css.Length > 0) App.Trace("site style on " + SiteStyles.HostOf(core.Source));
         }
         catch (Exception e) { App.Log(e); }

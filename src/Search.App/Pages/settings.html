@@ -57,7 +57,8 @@ table { border-collapse: collapse; width: 100%; } td { padding: 7px 12px; border
   <div class="line"><div class="label">Theme<small>Tints the whole window; also on the new tab's corner button</small></div><select id="themePreset"><option>Ask</option><option>Ink</option><option>Paper</option><option>Sage</option><option>Dusk</option><option>Rose</option><option>Ember</option><option>Mono</option></select></div>
   <div class="line"><div class="label">Accent colour<small>Your own colour over the theme. Clear it to use the theme's</small></div><div><input type="color" id="accent"> <button id="clearAccent">Clear</button></div></div>
   <div class="line"><div class="label">New tab background<small class="path" id="bgName">None</small></div><div><button id="chooseBackground">Choose…</button> <button id="clearBackground" style="display:none">Remove</button></div></div>
-  <div class="line"><div class="label">Show the bookmarks bar<small>Ctrl+Alt+B toggles it too</small></div><div class="switch" id="bookmarksBar"></div></div></div>
+  <div class="line"><div class="label">Show the bookmarks bar<small>Ctrl+Alt+B toggles it too</small></div><div class="switch" id="bookmarksBar"></div></div>
+  <div class="line"><div class="label">Address over the page<small>A frosted bar with the address in a pill; it shrinks as you scroll down and comes back as you scroll up</small></div><div class="switch" id="frostedBar"></div></div></div>
 </section>
 <section id="tabs"><h1>Tabs</h1><p class="sub">How the tabs are laid out, and how many rows of them you keep.</p>
   <div class="group">
@@ -187,7 +188,7 @@ function show(id) { id = ['general','appearance','tabs','spaces','privacy','site
   document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === id)); document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.dataset.s === id)); }
 window.addEventListener('hashchange', () => show(location.hash.slice(1))); show(location.hash.slice(1));
 const set = (key, value) => host.send('settings.set', { key, value });
-for (const id of ['engineSuggests','askOn','startFresh','bookmarksBar','httpsUpgrade','blockTrackers','siteSearch','siteStylesOn','pinsAsRows','spacesOn','littleWindows','stayInTray','peek','peekStays','pinsPeek','splitView','altSplit','askHello','fillFromCard','agentControl']) { const el = document.getElementById(id); el.onclick = () => { el.classList.toggle('on'); set(id, el.classList.contains('on')); }; }
+for (const id of ['engineSuggests','askOn','startFresh','bookmarksBar','httpsUpgrade','blockTrackers','siteSearch','siteStylesOn','pinsAsRows','frostedBar','spacesOn','littleWindows','stayInTray','peek','peekStays','pinsPeek','splitView','altSplit','askHello','fillFromCard','agentControl']) { const el = document.getElementById(id); el.onclick = () => { el.classList.toggle('on'); set(id, el.classList.contains('on')); }; }
 document.getElementById('peekClick').onchange = e => set('peekClick', e.target.value);
 document.getElementById('ask').onchange = e => set('ask', e.target.value);
 document.getElementById('engine').onchange = e => { set('engine', e.target.value); document.getElementById('customLine').style.display = e.target.value === 'Custom' ? '' : 'none'; };
@@ -268,7 +269,7 @@ host.on('cleared', m => { document.getElementById('cleared').textContent = m.tex
 host.on('update', m => document.getElementById('updateText').textContent = m.text);
 host.on('settings', m => {
   markLayout(m.layout); drawSpaces(m); document.getElementById('closeIdleDays').value = String(m.closeIdleDays); document.getElementById('littleCloseHours').value = String(m.littleCloseHours);
-  for (const id of ['engineSuggests','askOn','startFresh','bookmarksBar','httpsUpgrade','blockTrackers','siteSearch','siteStylesOn','pinsAsRows','spacesOn','littleWindows','stayInTray','peek','peekStays','pinsPeek','splitView','altSplit','askHello','fillFromCard','agentControl']) document.getElementById(id).classList.toggle('on', !!m[id]);
+  for (const id of ['engineSuggests','askOn','startFresh','bookmarksBar','httpsUpgrade','blockTrackers','siteSearch','siteStylesOn','pinsAsRows','frostedBar','spacesOn','littleWindows','stayInTray','peek','peekStays','pinsPeek','splitView','altSplit','askHello','fillFromCard','agentControl']) document.getElementById(id).classList.toggle('on', !!m[id]);
   document.getElementById('peekClick').value = m.peekClick;
   document.getElementById('proxyMode').value = m.proxyMode; document.getElementById('proxyServer').value = m.proxyServer || '';
   showProxy(m.proxyMode); document.getElementById('proxyUser').value = m.proxyUser || ''; document.getElementById('proxyPassword').placeholder = m.proxyHasPassword ? 'Kept — type to change' : '';

@@ -64,6 +64,8 @@ public sealed class PrefsData
     public TabsLayout Layout { get; set; } = TabsLayout.Sidebar;
     /// <summary>Settings › Tabs › Pins as rows instead of squares.</summary>
     public bool PinsAsRows { get; set; }
+    /// <summary>Settings › Appearance › Address over the page: a frosted strip with the address in a pill over the top of the page, minimised as you scroll down.</summary>
+    public bool FrostedBar { get; set; } = true;
     /// <summary>Settings › Tabs › Close tabs left alone: days unattended before Search closes a tab and archives it; 0 never.</summary>
     public int CloseIdleDays { get; set; }
     /// <summary>Settings › General › Little windows: a link from another app opens in a little window. On unless turned off
